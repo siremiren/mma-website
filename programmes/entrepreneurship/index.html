@@ -2,8 +2,8 @@
 <html lang="en">
 <head><meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Entrepreneurship Training | Mind and Method Academy</title>
-<meta name="description" content="Practical entrepreneurship training and coaching for individuals and organisations. Learn business planning, finance, marketing and sales, and explore Business Builder.">
+<title>Build a Second Income | Business Builder | Mind and Method Academy</title>
+<meta name="description" content="Build a business alongside your job. Explore Business Builder: six months of training, practical resources and coaching, plus entrepreneurship training for organisations.">
 <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="shortcut icon" href="/favicon.ico">
@@ -13,8 +13,8 @@
 <!-- Open Graph -->
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://mindandmethodacademy.com/programmes/entrepreneurship/">
-<meta property="og:title" content="Entrepreneurship Training | Mind and Method Academy">
-<meta property="og:description" content="Practical entrepreneurship training and coaching for individuals and organisations. Learn business planning, finance, marketing and sales, and explore Business Builder.">
+<meta property="og:title" content="Build a Second Income | Business Builder | Mind and Method Academy">
+<meta property="og:description" content="Build a business alongside your job. Explore Business Builder: six months of training, practical resources and coaching, plus entrepreneurship training for organisations.">
 <meta property="og:site_name" content="Mind &amp; Method Academy">
 <meta property="og:image" content="https://mindandmethodacademy.com/images/og-default.jpg">
 <meta property="og:image:width" content="1200">
@@ -22,8 +22,8 @@
 
 <!-- Twitter Cards -->
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Entrepreneurship Training | Mind and Method Academy">
-<meta name="twitter:description" content="Practical entrepreneurship training and coaching for individuals and organisations. Learn business planning, finance, marketing and sales, and explore Business Builder.">
+<meta name="twitter:title" content="Build a Second Income | Business Builder | Mind and Method Academy">
+<meta name="twitter:description" content="Build a business alongside your job. Explore Business Builder: six months of training, practical resources and coaching, plus entrepreneurship training for organisations.">
 <meta name="twitter:image" content="https://mindandmethodacademy.com/images/og-default.jpg">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -31,30 +31,80 @@
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/css/style.v2.css">
 <style>
-  /* Business Builder fee is intentionally understated within the existing programme section. */
-  .business-builder-fee {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: 0.5rem 1.25rem;
-    width: fit-content;
-    max-width: 100%;
-    border-top: 2px solid var(--legacy-gold);
-    padding-top: 1rem;
+  /* Business Builder preview: page-scoped additions to the existing MMA design system. */
+  .bb-page { --bb-line: rgba(27,38,59,.14); }
+  .bb-page section[id] { scroll-margin-top: 110px; }
+  .bb-page .section { padding: 5rem 2rem; }
+  .bb-page .section-label { font-size: .875rem; letter-spacing: .1em; }
+  .bb-page .section-desc { max-width: 720px; }
+  .bb-hero .page-hero-inner { max-width: 1280px; display: grid; grid-template-columns: minmax(0,1.9fr) minmax(300px,1fr); gap: 3rem; align-items: center; }
+  .bb-hero h1 { font-size: clamp(2.25rem,4vw,3.5rem); max-width: none; text-wrap: wrap; }
+  .bb-hero-line { display: block; }
+  .bb-hero .page-hero-desc { color: #d6dbe3; font-size: 1.125rem; }
+  .bb-hero .section-label { color: var(--legacy-gold); }
+  .bb-actions { display: flex; flex-wrap: wrap; gap: .85rem; margin-top: 2rem; }
+  .bb-hero-note { color: #d6dbe3; font-size: .9375rem; margin-top: 1.5rem; }
+  .bb-glance { background: var(--cream); border-top: 3px solid var(--legacy-gold); border-radius: 8px; padding: 2rem; color: var(--oxford-blue); }
+  .bb-glance h2 { font-size: 1.35rem; margin-bottom: 1.25rem; }
+  .bb-glance dl { display: grid; gap: .9rem; }
+  .bb-glance dl div { padding-bottom: .85rem; border-bottom: 1px solid var(--bb-line); }
+  .bb-glance dt { color: var(--text-secondary); font-size: .875rem; }
+  .bb-glance dd { font-family: 'Montserrat',sans-serif; font-weight: 600; font-size: 1rem; line-height: 1.5; margin-top: .15rem; }
+  .bb-glance-price { font-family: 'Montserrat',sans-serif; font-size: 2.25rem; font-weight: 800; margin-top: 1rem; line-height: 1.3; }
+  .bb-glance p { font-size: .9375rem; color: var(--text-secondary); }
+  .bb-links { border-bottom: 1px solid var(--bb-line); background: var(--warm-white); }
+  .bb-links .section-inner { display: flex; gap: 1.75rem; flex-wrap: wrap; padding: 1.25rem 2rem; }
+  .bb-links a { color: var(--oxford-blue); font-family: 'Montserrat',sans-serif; font-size: .875rem; font-weight: 600; text-underline-offset: 5px; }
+  .bb-page .card { padding: 2rem; }
+  .bb-page .card p, .bb-page .card li { font-size: 1rem; }
+  .bb-page .card:hover { transform: none; }
+  .bb-page .card ul, .bb-list { padding-left: 1.2rem; color: var(--text-secondary); }
+  .bb-page .card li + li, .bb-list li + li { margin-top: .45rem; }
+  .bb-page .card p + ul { margin-top: 1rem; }
+  .bb-page .card h3 { font-size: 1.125rem; }
+  .bb-kicker { font-family: 'Montserrat',sans-serif; font-size: .875rem; font-weight: 700; color: var(--text-secondary); margin-bottom: .85rem; }
+  .bb-callout { padding: 1.5rem 1.75rem; border-left: 3px solid var(--legacy-gold); background: var(--legacy-gold-muted); color: var(--oxford-blue); margin-top: 2rem; }
+  .bb-callout p + p { margin-top: .5rem; }
+  .bb-two-col { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 4rem; align-items: start; }
+  .bb-copy p + p { margin-top: 1rem; }
+  .bb-page .section--dark .section-desc { color: #d6dbe3; }
+  .bb-support { border-top: 1px solid rgba(255,255,255,.22); padding-top: 1.5rem; }
+  .bb-support h3 { font-size: 1.125rem; margin-bottom: .75rem; }
+  .bb-support p { color: #d6dbe3; font-size: 1rem; }
+  .bb-caption { font-size: .9375rem; color: var(--text-secondary); margin-top: 1rem; }
+  .bb-page details { border-top: 1px solid var(--bb-line); padding: 1.15rem 0; }
+  .bb-page details:last-child { border-bottom: 1px solid var(--bb-line); }
+  .bb-page summary { cursor: pointer; font-family: 'Montserrat',sans-serif; font-size: 1rem; font-weight: 600; line-height: 1.6; padding-right: .5rem; }
+  .bb-page details p, .bb-page details ul { margin-top: .9rem; }
+  .bb-page details p { color: var(--text-secondary); max-width: 800px; }
+  .bb-page .card details { margin-top: 1rem; padding-bottom: 0; border-bottom: 0; }
+  .bb-page .card summary { font-size: .9375rem; }
+  .bb-price { font-family: 'Montserrat',sans-serif; font-weight: 800; font-size: 2.75rem; line-height: 1.3; margin: .75rem 0; color: var(--oxford-blue); }
+  .bb-price-small { font-family: 'Montserrat',sans-serif; font-weight: 700; font-size: 1.5rem; margin-bottom: .5rem; }
+  .bb-price-card { border-top: 3px solid var(--legacy-gold); }
+  .bb-schedule { display: flex; flex-wrap: wrap; gap: .5rem; list-style: none; margin-top: 1.5rem; }
+  .bb-schedule li { padding: .4rem .75rem; border: 1px solid var(--bb-line); border-radius: 4px; font-size: .9375rem; }
+  .bb-page a:focus-visible, .bb-page summary:focus-visible { outline: 3px solid var(--burnt-ochre); outline-offset: 5px; }
+  .bb-wide { max-width: 45ch; }
+  #bb-outcomes-heading, #bb-structure-heading, #bb-included-heading { max-width: none; text-wrap: wrap; }
+  .bb-structure-line { display: block; }
+  @media (max-width: 768px) { .bb-structure-line { display: inline; } }
+  @media (max-width: 1024px) {
+    .bb-hero .page-hero-inner { gap: 2rem; grid-template-columns: minmax(0,1.25fr) minmax(280px,1fr); }
+    .bb-two-col { gap: 2rem; }
   }
-  .business-builder-fee-label {
-    color: var(--text-secondary);
-    font-family: 'Montserrat', sans-serif;
-    font-size: 0.875rem;
-    font-weight: 600;
+  @media (max-width: 768px) {
+    .bb-hero { padding: 8rem 1.25rem 3rem; }
+    .bb-hero .page-hero-inner, .bb-two-col { grid-template-columns: 1fr; gap: 2rem; }
+    .bb-hero h1 { max-width: 22ch; }
+    .bb-hero-line { display: inline; }
+    .bb-page .section { padding: 3.5rem 1.25rem; }
+    .bb-glance { padding: 1.5rem; }
+    .bb-links .section-inner { padding: 1rem 1.25rem; gap: .75rem 1.25rem; }
+    .bb-page .card { padding: 1.5rem; }
+    .bb-actions a { max-width: 100%; text-align: center; justify-content: center; }
   }
-  .business-builder-fee-amount {
-    color: var(--oxford-blue);
-    font-family: 'Montserrat', sans-serif;
-    font-size: clamp(1.75rem, 4vw, 2.25rem);
-    font-weight: 700;
-    line-height: 1.2;
-  }
+  @media (prefers-reduced-motion: reduce) { .bb-page * { scroll-behavior: auto; } }
 </style>
 <link rel="stylesheet" href="/css/consent-banner.css">
 </head>
@@ -87,63 +137,291 @@
 </header>
 <script src="/css/consent-banner.js?v=3"></script>
 
-<main id="main-content" role="main">
+<main id="main-content" class="bb-page" role="main">
 
-<section>
-  <div class="page-hero">
-    <div class="page-hero-inner">
-      <div class="section-label">ENTREPRENEURSHIP TRAINING</div>
-      <h1>Learn how to start, build and run a business.</h1>
-      <p class="page-hero-desc mb-2">Whether you&#x27;ve got a business idea you&#x27;re ready to explore or you&#x27;re still figuring out where to begin, our entrepreneurship training helps you develop the knowledge and practical skills to take your next steps.</p>
-      <p class="page-hero-desc">We work with individuals who want to start their own businesses, as well as organisations looking to develop entrepreneurial skills among their staff, students and communities.</p>
+<section class="page-hero bb-hero" aria-labelledby="bb-heading">
+  <div class="page-hero-inner">
+    <div>
+      <div class="section-label">Entrepreneurship · Business Builder</div>
+      <h1 id="bb-heading"><span class="bb-hero-line">Build a second income</span> <span class="bb-hero-line">without quitting your job.</span></h1>
+      <p class="page-hero-desc">A six-month programme that gives you the knowledge, tools and support to build a business alongside your existing commitments.</p>
+      <div class="bb-actions">
+        <a href="/contact/" class="btn-primary">Enquire about Business Builder</a>
+        <a href="#bb-included" class="btn-secondary">See what's included</a>
+      </div>
+      <p class="bb-hero-note">No business idea or previous business experience required.</p>
     </div>
+    <aside class="bb-glance" aria-labelledby="bb-glance-heading">
+      <h2 id="bb-glance-heading">Business Builder at a glance</h2>
+      <dl>
+        <div><dt>The programme</dt><dd>Six months of learning and support</dd></div>
+        <div><dt>Starts Monday 11 January 2027</dt><dd>Six live online sessions<br>Mondays, 7:30–9 pm UK time</dd></div>
+        <div><dt>Your weekly commitment</dt><dd>Approximately 2–4 hours</dd></div>
+      </dl>
+      <div class="bb-glance-price">£1,497</div>
+      <p>Or three payments of £499. Total £1,497.</p>
+      <p class="mt-3">Enrolment opens 7 December 2026.</p>
+    </aside>
   </div>
-  <div class="section section--cream">
-    <div class="section-inner reveal">
-      <h2 class="section-title">What you&#x27;ll learn</h2>
-      <p class="section-desc mb-2">Starting a business takes more than having a good idea. From understanding your customers to managing your money and making sales, we teach the practical skills involved in building and running a business.</p>
-      <p class="section-desc">Our training covers areas including:</p>
-      <h3 class="mt-3">Entrepreneurial Mindset</h3>
-      <p class="section-desc">Learn how to think like a business owner, identify opportunities, solve problems and make informed decisions.</p>
-      <h3 class="mt-3">Business Planning</h3>
-      <p class="section-desc">Understand how to turn an idea into a workable plan, set clear goals and identify the steps needed to get started.</p>
-      <h3 class="mt-3">Customers, Products &amp; Services</h3>
-      <p class="section-desc">Learn how to identify your ideal customers, understand their needs and develop products or services people are willing to pay for.</p>
-      <h3 class="mt-3">Pricing &amp; Business Finance</h3>
-      <p class="section-desc">Understand the basics of pricing, costs, cash flow and managing money in a business.</p>
-      <h3 class="mt-3">Marketing &amp; Sales</h3>
-      <p class="section-desc">Learn how to reach potential customers, communicate the value of what you offer and turn interest into sales.</p>
-      <h3 class="mt-3">Business Systems &amp; Operations</h3>
-      <p class="section-desc">Explore the tools, processes and everyday activities involved in running a business effectively.</p>
+</section>
 
-      <h3 class="mt-4">Entrepreneurship training for organisations</h3>
-      <p class="section-desc">Looking to develop entrepreneurial skills among your staff, students or communities? Talk to us about our established programmes or training tailored to your organisation's needs.</p>
-      <a href="/contact/" class="btn-primary btn-primary--dark mt-4">Enquire about entrepreneurship training</a>
+<nav class="bb-links" aria-label="On this page">
+  <div class="section-inner">
+    <a href="#bb-outcomes">What you'll learn</a>
+    <a href="#bb-structure">How it works</a>
+    <a href="#bb-included">What's included</a>
+    <a href="#bb-dates">Dates &amp; fees</a>
+    <a href="#bb-faq">Questions</a>
+    <a href="#entrepreneurship-training">Training for organisations</a>
+  </div>
+</nav>
+
+<section class="section section--white">
+  <div class="section-inner bb-two-col">
+    <div>
+      <div class="section-label">A business alongside your job</div>
+      <h2 class="section-title">Start with what you know. Learn what you need.</h2>
+      <div class="bb-copy section-desc">
+        <p>You may have skills you could offer, an idea you want to explore, or simply the ambition to earn more. Business Builder helps you work out where to start and turn that starting point into a practical business plan.</p>
+        <p>You'll learn how business works, apply it to your own ideas and get feedback as you go. The programme is designed to fit around employment and other commitments.</p>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Is Business Builder for you?</h3>
+      <p>It's designed for people who:</p>
+      <ul>
+        <li>Want to build a second income alongside their job.</li>
+        <li>Have skills, knowledge, interests or experience to explore.</li>
+        <li>Can set aside around 2–4 hours each week.</li>
+        <li>Are ready to learn, test ideas and put in the work.</li>
+      </ul>
+      <p class="mt-3">You can join with an idea, or get help identifying one.</p>
     </div>
   </div>
 </section>
 
-<section class="section section--cream">
-  <div class="section-inner reveal">
-      <div class="section-label">BUSINESS BUILDER ACCELERATOR</div>
-      <h2 class="section-title">Build the foundations of your business in six weeks.</h2>
-      <p class="section-desc mb-2">Have a business idea you&#x27;re ready to develop? Business Builder is a six-week programme that combines structured teaching, practical exercises and hands-on support to help you move towards starting your own business.</p>
-      <p class="section-desc">Rather than simply learning how businesses work, you&#x27;ll spend six weeks developing your own, with guidance to help you make decisions, overcome challenges and take practical steps forward.</p>
-      <h3 class="mt-4">What makes Business Builder different?</h3>
-      <h4 class="mt-3">Structured Learning</h4>
-      <p class="section-desc">Work through the important stages of starting a business in a clear, manageable order, applying what you learn directly to your own business idea.</p>
-      <h4 class="mt-3">Practical Start-Up Support</h4>
-      <p class="section-desc">Get help with the practical steps involved in starting a business, from understanding your options for business structure and registration to developing your website and setting up the tools and systems you need.</p>
-      <h4 class="mt-3">Guidance &amp; Feedback</h4>
-      <p class="section-desc">Ask questions, talk through challenges and receive feedback on your plans and decisions, with support tailored to your business and where you are in the process.</p>
-      <h3 class="mt-4">What you&#x27;ll work towards</h3>
-      <p class="section-desc mb-2">By the end of six weeks, our aim is to help you develop a clearer business plan, shape your offer and make meaningful progress towards starting your business.</p>
-      <p class="section-desc">The exact steps will depend on your circumstances. We&#x27;ll help you understand your options and make informed decisions, rather than rushing you through a checklist just to say everything is complete.</p>
-      <div class="business-builder-fee mt-4">
-        <span class="business-builder-fee-label">Six-week programme fee</span>
-        <strong class="business-builder-fee-amount">£999</strong>
+<section id="bb-outcomes" class="section section--cream" aria-labelledby="bb-outcomes-heading">
+  <div class="section-inner">
+    <div class="section-label">What you'll learn</div>
+    <h2 id="bb-outcomes-heading" class="section-title">Know what to do next, and how to do it.</h2>
+    <p class="section-desc">By the end of the six-week intensive, you'll have the knowledge and resources to make informed decisions about your business and a personalised 90-day roadmap to guide your next steps.</p>
+    <div class="grid-3 mt-4">
+      <div class="card card--white"><h3>Find a business to pursue</h3><p>Identify viable opportunities and explore how your skills, knowledge and interests could become a business.</p></div>
+      <div class="card card--white"><h3>Shape and price your offer</h3><p>Understand your potential customers, package what you offer and work out how to price it.</p></div>
+      <div class="card card--white"><h3>Understand business setup</h3><p>Learn about business structures, registration and the practical steps involved in getting established.</p></div>
+      <div class="card card--white"><h3>Plan your marketing and sales</h3><p>Learn how to reach potential customers, explain your offer and approach sales conversations.</p></div>
+      <div class="card card--white"><h3>Get to grips with the numbers</h3><p>Understand costs, cash flow, profitability and the everyday systems involved in running a business.</p></div>
+      <div class="card card--white"><h3>Build your next-step plan</h3><p>Bring your learning together in a personalised 90-day roadmap, supported by templates and practical tools.</p></div>
+    </div>
+    <p class="bb-caption">The aim is business readiness. Income, customers and profitability depend on your business, circumstances and the work you put in; they are not guaranteed.</p>
+  </div>
+</section>
+
+<section id="bb-structure" class="section section--white" aria-labelledby="bb-structure-heading">
+  <div class="section-inner">
+    <div class="section-label">How it works</div>
+    <h2 id="bb-structure-heading" class="section-title"><span class="bb-structure-line">Six weeks to learn the foundations.</span> <span class="bb-structure-line">Six months of support.</span></h2>
+    <p class="section-desc">The intensive training is the first part of your six-month programme. After those first six weeks, coaching and support continue for the rest of the programme.</p>
+    <div class="grid-2 mt-4">
+      <div class="card">
+        <p class="bb-kicker">11 January–15 February 2027</p>
+        <h3>Six-week intensive</h3>
+        <ul>
+          <li>Weekly 90-minute live online training and coaching.</li>
+          <li>One supplementary prerecorded video each week.</li>
+          <li>Practical exercises, weekly milestones and learning materials.</li>
+          <li>Individual feedback on your ideas, offers and exercises.</li>
+        </ul>
       </div>
-      <a href="/contact/" class="btn-primary btn-primary--dark mt-3">Enquire About Business Builder</a>
+      <div class="card">
+        <p class="bb-kicker">After the intensive, until July 2027</p>
+        <h3>Continued coaching and support</h3>
+        <ul>
+          <li>Monthly group coaching.</li>
+          <li>Weekly office hours and bookable individual appointments.</li>
+          <li>Private Slack community and direct access to your coach.</li>
+          <li>Peer accountability, further resources and specialist masterclasses.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="bb-included" class="section section--cream" aria-labelledby="bb-included-heading">
+  <div class="section-inner">
+    <div class="section-label">Included in Business Builder</div>
+    <h2 id="bb-included-heading" class="section-title">Practical resources for the work ahead.</h2>
+    <p class="section-desc">Training is only part of it. You'll receive tools, templates and guidance throughout the programme to help you apply what you learn.</p>
+    <div class="grid-3 mt-4">
+      <div class="card card--white">
+        <h3>Live learning &amp; masterclasses</h3>
+        <p>Six weeks of live teaching, supplementary weekly videos, recordings and learning materials, plus AI for Entrepreneurs and additional specialist masterclasses.</p>
+      </div>
+      <div class="card card--white">
+        <h3>Personalised business direction</h3>
+        <ul><li>Business Opportunity Assessment.</li><li>Skills Monetisation Workbook.</li><li>Low-Cost Business Model Directory.</li><li>Personalised 90-Day Business Roadmap.</li></ul>
+      </div>
+      <div class="card card--white">
+        <h3>Business-in-a-Box Toolkit</h3>
+        <p>Templates and resources for planning, finance, marketing, sales and everyday operations.</p>
+        <details><summary>Explore the toolkit</summary><ul>
+          <li>Business planning templates and business model canvases.</li>
+          <li>Competitor analysis and startup budgeting tools.</li>
+          <li>Cash flow forecasts, pricing and profitability calculators.</li>
+          <li>Marketing plans and customer acquisition resources.</li>
+          <li>Sales scripts, proposals and customer outreach templates.</li>
+          <li>Client onboarding and operational templates.</li>
+          <li>Finance, tax and compliance guidance.</li>
+          <li>Entrepreneur's AI prompt library.</li>
+        </ul></details>
+      </div>
+      <div class="card card--white">
+        <h3>Business startup resources</h3>
+        <p>A New Business Setup Checklist, Business Registration Toolkit, directory of free and inexpensive software, and software setup tutorials.</p>
+      </div>
+      <div class="card card--white">
+        <h3>Community &amp; accountability</h3>
+        <p>A private Slack community, accountability partners, weekly milestones and business progress trackers, with opportunities to learn from other participants.</p>
+      </div>
+      <div class="card card--white">
+        <h3>Lifetime resource access</h3>
+        <p>Keep access to your training recordings, supplementary videos, templates, workbooks, toolkit, startup resources and recorded masterclasses.</p>
+      </div>
+    </div>
+    <div class="bb-callout"><p><strong>Resources to keep. Support while you build.</strong></p><p>Learning resources are provided throughout the programme, with lifetime access. Personal support, office hours, group coaching and community access are included for six months.</p></div>
+  </div>
+</section>
+
+<section class="section section--dark" aria-labelledby="bb-support-heading">
+  <div class="section-inner">
+    <div class="section-label">Coaching &amp; support</div>
+    <h2 id="bb-support-heading" class="section-title">You can ask questions as you go.</h2>
+    <p class="section-desc">Talk through decisions, get feedback and keep working on your business with support from your coach and fellow participants.</p>
+    <div class="grid-3 mt-4">
+      <div class="bb-support"><h3>Direct access to your coach</h3><p>Ask questions through Slack, with responses within two working days. Receive individual feedback on your ideas, offers and programme exercises.</p></div>
+      <div class="bb-support"><h3>Weekly office hours</h3><p>A two-hour weekly appointment block with bookable 20-minute individual appointments, subject to availability.</p></div>
+      <div class="bb-support"><h3>Ongoing group coaching</h3><p>After the intensive, join monthly group coaching for the rest of the six months, alongside peer learning and accountability.</p></div>
+    </div>
+  </div>
+</section>
+
+<section class="section section--white" aria-labelledby="bb-trainer-heading">
+  <div class="section-inner bb-two-col">
+    <div>
+      <div class="section-label">Meet your trainer</div>
+      <h2 id="bb-trainer-heading" class="section-title">Samuel Iremiren</h2>
+      <p class="section-desc">Founder, Mind and Method Academy</p>
+    </div>
+    <div class="bb-copy section-desc">
+      <p>Samuel brings over 15 years of coaching and teaching experience across three continents, including work in universities, schools, community centres and prisons.</p>
+      <p>He holds an MBA and an MSc in Economics, with a background spanning finance, technology, project management and business. Having started and run businesses himself, he draws on both professional experience and the practical realities of building a business.</p>
+      <a href="/about/" class="btn-secondary btn-secondary--dark mt-3">More about the Academy</a>
+    </div>
+  </div>
+</section>
+
+<section class="section section--cream" aria-labelledby="bb-guarantees-heading">
+  <div class="section-inner">
+    <div class="section-label">Our programme guarantees</div>
+    <h2 id="bb-guarantees-heading" class="section-title">More help when you need it.</h2>
+    <div class="grid-2 mt-4">
+      <div class="card card--white">
+        <h3>Repeat the Programme Guarantee</h3>
+        <p>If you need to revisit the intensive, attend the six-week training with a future cohort at no extra cost.</p>
+        <ul><li>Available once within 12 months of your original start date.</li><li>Subject to future cohort availability and fully paid programme fees.</li><li>Repeating the intensive does not restart your six-month support period.</li></ul>
+      </div>
+      <div class="card card--white">
+        <h3>Business Readiness Guarantee</h3>
+        <p>Complete the intensive and required exercises but still feel unprepared to move forward? Receive an additional dedicated 60-minute individual coaching session at no extra cost.</p>
+      </div>
+    </div>
+    <p class="bb-caption">These guarantees offer further learning and support. They do not guarantee income, customers, profitability or commercial success, and do not limit your statutory consumer rights.</p>
+  </div>
+</section>
+
+<section id="bb-dates" class="section section--white" aria-labelledby="bb-dates-heading">
+  <div class="section-inner bb-two-col">
+    <div>
+      <div class="section-label">The next cohort</div>
+      <h2 id="bb-dates-heading" class="section-title">Start on 11 January 2027.</h2>
+      <p class="section-desc">Live online, Mondays from 7:30–9 pm UK time. Allow approximately 2–4 hours a week for live training, videos and independent work.</p>
+      <ul class="bb-schedule" aria-label="Intensive training dates in 2027"><li>11 January</li><li>18 January</li><li>25 January</li><li>1 February</li><li>8 February</li><li>15 February</li></ul>
+      <div class="bb-copy section-desc mt-4">
+        <p>Coaching and support continue until July 2027.</p>
+        <p>Enrolment opens on <strong>7 December 2026</strong> and closes on <strong>8 January 2027</strong>, or earlier if the cohort reaches its maximum of 30 participants.</p>
+        <p>When the cohort is full, a waiting list will be offered.</p>
+      </div>
+    </div>
+    <div class="card bb-price-card" aria-labelledby="bb-price-heading">
+      <p class="bb-kicker">Six-month programme</p>
+      <h3 id="bb-price-heading">Your programme fee</h3>
+      <div class="bb-price">£1,497</div>
+      <p>Pay in full upon enrolment.</p>
+      <hr class="mt-3 mb-3" style="border:0;border-top:1px solid var(--bb-line)">
+      <div class="bb-price-small">Or 3 payments of £499</div>
+      <ul><li>First payment upon enrolment.</li><li>Second payment 30 days after enrolment.</li><li>Third payment 60 days after enrolment.</li></ul>
+      <p class="mt-3"><strong>Total payable: £1,497 with either option.</strong> The instalment plan pays for the full programme; it is not a monthly subscription.</p>
+      <a href="/contact/" class="btn-primary btn-primary--dark mt-4">Enquire about Business Builder</a>
+      <p class="mt-3">Get in touch to discuss the programme and how to enrol. Your place is secured when your first instalment or full payment is received.</p>
+    </div>
+  </div>
+</section>
+
+<section id="bb-faq" class="section section--cream" aria-labelledby="bb-faq-heading">
+  <div class="section-inner section-inner--narrow">
+    <div class="section-label">Frequently asked questions</div>
+    <h2 id="bb-faq-heading" class="section-title">Before you join.</h2>
+    <div class="mt-4">
+      <details><summary>Do I need an existing business idea?</summary><p>No. The Business Opportunity Assessment, Skills Monetisation Workbook and training help you explore possibilities and identify a business you could pursue. If you already have an idea, you can develop it during the programme.</p></details>
+      <details><summary>Do I need previous business experience?</summary><p>No previous business experience is required. The teaching covers the foundations, with practical examples, exercises and time for questions.</p></details>
+      <details><summary>Can I do this alongside a full-time job?</summary><p>Yes. Business Builder is designed to fit around employment and other commitments. Allow approximately 2–4 hours each week, including the 90-minute live session, supplementary videos and independent work.</p></details>
+      <details><summary>How long does the programme last?</summary><p>Six months in total. Your six-week intensive runs from 11 January to 15 February 2027, followed by coaching and support for the remainder of the programme, until July 2027.</p></details>
+      <details><summary>What if I miss a live session?</summary><p>You can catch up using the session recording and learning materials. These are included in your lifetime resource access.</p></details>
+      <details><summary>What support follows the first six weeks?</summary><p>Monthly group coaching, weekly office hours, direct coach access through Slack, peer accountability, the private community and further learning resources continue for the rest of your six months.</p></details>
+      <details><summary>What if I need individual help?</summary><p>You can ask your coach questions through Slack, with responses within two working days, and book a 20-minute office-hours appointment, subject to availability. Individual feedback on programme exercises is included. The programme does not include unlimited one-to-one coaching.</p></details>
+      <details><summary>How long can I access the resources?</summary><p>You receive lifetime access to learning materials, videos, recordings, recorded masterclasses, templates, workbooks, the toolkit and startup resources. They are provided throughout the programme. Personal support and community access last six months.</p></details>
+      <details><summary>Can I pay in instalments?</summary><p>Yes. Pay £499 upon enrolment, £499 after 30 days and £499 after 60 days. The total is £1,497, the same as paying in full. This is a payment arrangement for the full programme, not a subscription.</p></details>
+      <details><summary>Am I guaranteed to earn a second income?</summary><p>No. We provide education, tools, feedback and support to help you prepare and build a business. Your income and results depend on your circumstances, business decisions and work. Neither programme guarantee promises earnings, customers or profitability.</p></details>
+      <details><summary>How do I enrol?</summary><p>Enrolment opens on 7 December 2026. Contact us to discuss Business Builder and the enrolment steps. A place is secured upon receipt of the first instalment or full payment, subject to cohort capacity.</p><p><a href="/contact/">Get in touch about Business Builder</a></p></details>
+    </div>
+  </div>
+</section>
+
+<section class="section section--dark text-center">
+  <div class="section-inner">
+    <div class="section-label section-label--center">Business Builder</div>
+    <h2 class="section-title">Take your next step towards a business of your own.</h2>
+    <p class="section-desc section-desc--center">Six months of practical learning, useful resources and support as you put your ideas to work.</p>
+    <a href="/contact/" class="btn-primary mt-4">Enquire about Business Builder</a>
+  </div>
+</section>
+
+<section id="entrepreneurship-training" class="section section--white" aria-labelledby="entrepreneurship-heading">
+  <div class="section-inner">
+    <div class="section-label">Entrepreneurship training</div>
+    <h2 id="entrepreneurship-heading" class="section-title">Learn how to start, build and run a business.</h2>
+    <div class="bb-two-col">
+      <p class="section-desc">Whether you've got a business idea you're ready to explore or you're still figuring out where to begin, our entrepreneurship training helps you develop the knowledge and practical skills to take your next steps.</p>
+      <p class="section-desc">We work with individuals who want to start their own businesses, as well as organisations looking to develop entrepreneurial skills among their staff, students and communities.</p>
+    </div>
+    <details class="mt-4"><summary>Explore our wider entrepreneurship training</summary>
+      <h3 class="mt-3">What you'll learn</h3>
+      <p class="section-desc mt-3">Starting a business takes more than having a good idea. From understanding your customers to managing your money and making sales, we teach the practical skills involved in building and running a business.</p>
+      <p class="section-desc">Our training covers areas including:</p>
+      <div class="grid-3 mt-4">
+        <div class="card"><h3>Entrepreneurial Mindset</h3><p>Learn how to think like a business owner, identify opportunities, solve problems and make informed decisions.</p></div>
+        <div class="card"><h3>Business Planning</h3><p>Understand how to turn an idea into a workable plan, set clear goals and identify the steps needed to get started.</p></div>
+        <div class="card"><h3>Customers, Products &amp; Services</h3><p>Learn how to identify your ideal customers, understand their needs and develop products or services people are willing to pay for.</p></div>
+        <div class="card"><h3>Pricing &amp; Business Finance</h3><p>Understand the basics of pricing, costs, cash flow and managing money in a business.</p></div>
+        <div class="card"><h3>Marketing &amp; Sales</h3><p>Learn how to reach potential customers, communicate the value of what you offer and turn interest into sales.</p></div>
+        <div class="card"><h3>Business Systems &amp; Operations</h3><p>Explore the tools, processes and everyday activities involved in running a business effectively.</p></div>
+      </div>
+    </details>
+    <div class="bb-callout">
+      <h3>Entrepreneurship training for organisations</h3>
+      <p class="mt-3">Looking to develop entrepreneurial skills among your staff, students or communities? Talk to us about our established programmes or training tailored to your organisation's needs.</p>
+      <a href="/contact/" class="btn-primary btn-primary--dark mt-3">Enquire about entrepreneurship training</a>
+    </div>
   </div>
 </section>
 
