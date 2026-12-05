@@ -38,7 +38,8 @@
   .bb-page .section-label { font-size: .875rem; letter-spacing: .1em; }
   .bb-page .section-desc { max-width: 720px; }
   .bb-hero .page-hero-inner { max-width: 1280px; display: grid; grid-template-columns: minmax(0,1.5fr) minmax(300px,1fr); gap: 4rem; align-items: center; }
-  .bb-hero h1 { font-size: clamp(2.25rem,4vw,3.5rem); max-width: 20ch; text-wrap: balance; }
+  .bb-hero h1 { font-size: clamp(2.25rem,4vw,3.5rem); max-width: none; text-wrap: wrap; }
+  .bb-hero-line { display: block; }
   .bb-hero .page-hero-desc { color: #d6dbe3; font-size: 1.125rem; }
   .bb-hero .section-label { color: var(--legacy-gold); }
   .bb-actions { display: flex; flex-wrap: wrap; gap: .85rem; margin-top: 2rem; }
@@ -96,6 +97,7 @@
     .bb-hero { padding: 8rem 1.25rem 3rem; }
     .bb-hero .page-hero-inner, .bb-two-col { grid-template-columns: 1fr; gap: 2rem; }
     .bb-hero h1 { max-width: 22ch; }
+    .bb-hero-line { display: inline; }
     .bb-page .section { padding: 3.5rem 1.25rem; }
     .bb-glance { padding: 1.5rem; }
     .bb-links .section-inner { padding: 1rem 1.25rem; gap: .75rem 1.25rem; }
@@ -141,7 +143,7 @@
   <div class="page-hero-inner">
     <div>
       <div class="section-label">Entrepreneurship · Business Builder</div>
-      <h1 id="bb-heading">Build a second income without quitting your job.</h1>
+      <h1 id="bb-heading"><span class="bb-hero-line">Build a second income</span> <span class="bb-hero-line">without quitting your job.</span></h1>
       <p class="page-hero-desc">A six-month programme that gives you the knowledge, tools and support to build a business alongside your existing commitments.</p>
       <div class="bb-actions">
         <a href="/contact/" class="btn-primary">Enquire about Business Builder</a>
