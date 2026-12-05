@@ -85,6 +85,9 @@
   .bb-schedule li { padding: .4rem .75rem; border: 1px solid var(--bb-line); border-radius: 4px; font-size: .9375rem; }
   .bb-page a:focus-visible, .bb-page summary:focus-visible { outline: 3px solid var(--burnt-ochre); outline-offset: 5px; }
   .bb-wide { max-width: 45ch; }
+  #bb-outcomes-heading, #bb-structure-heading, #bb-included-heading { max-width: none; text-wrap: wrap; }
+  .bb-structure-line { display: block; }
+  @media (max-width: 768px) { .bb-structure-line { display: inline; } }
   @media (max-width: 1024px) {
     .bb-hero .page-hero-inner { gap: 2rem; grid-template-columns: minmax(0,1.25fr) minmax(280px,1fr); }
     .bb-two-col { gap: 2rem; }
@@ -215,7 +218,7 @@
 <section id="bb-structure" class="section section--white" aria-labelledby="bb-structure-heading">
   <div class="section-inner">
     <div class="section-label">How it works</div>
-    <h2 id="bb-structure-heading" class="section-title">Six weeks to learn the foundations. Six months of support.</h2>
+    <h2 id="bb-structure-heading" class="section-title"><span class="bb-structure-line">Six weeks to learn the foundations.</span> <span class="bb-structure-line">Six months of support.</span></h2>
     <p class="section-desc">The intensive training is the first part of your six-month programme. After those first six weeks, coaching and support continue for the rest of the programme.</p>
     <div class="grid-2 mt-4">
       <div class="card">
