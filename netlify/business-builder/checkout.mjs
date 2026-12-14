@@ -136,7 +136,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       `Programme fee ${pounds(offer.total)}. Pay ${pounds(offer.today)} now, then ${offer.dueDates.map(due => pounds(offer.later) + ' on ' + day(due)).join(' and ')}.` :
       `Programme fee ${pounds(offer.total)}, payable in full today.`;
     return {
-      mode: 'payment', payment_method_types: ['card'], adaptive_pricing: { enabled: false },
+      mode: 'payment', allowed_payment_method_types: ['card'], adaptive_pricing: { enabled: false },
       automatic_tax: { enabled: false }, customer_creation: 'always', customer_email: row.email,
       line_items: [{ price: settings.prices[row.route], quantity: 1 }], expires_at: expires,
       client_reference_id: row.id,
