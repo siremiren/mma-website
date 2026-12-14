@@ -10,6 +10,13 @@
   to = "/programmes/entrepreneurship/"
   status = 301
 
+# Keep server source and database migrations outside the published site.
+[[redirects]]
+  from = "/netlify/*"
+  to = "/404.html"
+  status = 404
+  force = true
+
 # Custom 404
 [[redirects]]
   from = "/*"
