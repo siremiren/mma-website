@@ -656,8 +656,28 @@ img { max-width: 100%; display: block; }
   margin-bottom: 0.25rem;
 }
 
-.legal-content a { color: var(--oxford-blue); text-decoration: underline; }
+.legal-content a { color: var(--oxford-blue); text-decoration: underline; overflow-wrap: anywhere; }
 .legal-content strong { color: var(--text-primary); }
+
+.legal-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-bottom: 1rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.legal-content th,
+.legal-content td {
+  border: 1px solid var(--border-strong);
+  padding: 0.55em;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.legal-content th { color: var(--text-primary); }
 
 /* ═══════════════════════════════════════
    FOOTER
