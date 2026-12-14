@@ -3,6 +3,7 @@ import { day, pounds } from './config.mjs';
 export function confirmationFor(row) {
   const offer = row.offer;
   const schedule = offer.dueDates.map(due => pounds(offer.later) + ' due on ' + day(due));
+  const paymentDate = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', dateStyle: 'long' }).format(new Date(row.paid_at));
   return {
     to: row.email,
     subject: 'Your Business Builder enrolment and participant agreement',
@@ -11,6 +12,7 @@ export function confirmationFor(row) {
       '',
       'Mind and Method Academy Ltd confirms your enrolment in ' + offer.programmeLabel + '.',
       'Enrolment reference: ' + row.enrolment_id,
+      'Payment confirmed: ' + paymentDate + ' (UK date)',
       'Programme starts: ' + day(offer.startsOn),
       'Total programme fee: ' + pounds(offer.total) + ' GBP',
       'Initial payment received: ' + pounds(offer.today) + ' GBP',
@@ -18,6 +20,7 @@ export function confirmationFor(row) {
       ...(!schedule.length ? ['Your programme fee is paid in full.'] : ['We will send your Stripe balance invoice separately. You make each instalment payment yourself.']),
       '',
       'Your accepted Participant Agreement version ' + row.agreement_version + ' is attached.',
+      'To cancel, email info@mindandmethodacademy.com with a clear statement of your decision. The cancellation instructions and optional model form are in section 8 and Appendix A of the attached agreement.',
       ...(!offer.onboarding ? ['Mind and Method Academy will email your joining details separately.'] : []),
       'Enquiries: info@mindandmethodacademy.com',
     ].join('\n'),

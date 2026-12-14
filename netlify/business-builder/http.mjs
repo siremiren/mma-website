@@ -72,7 +72,8 @@ async function landing(service, now, token, paused, referral) {
   }
   const nonce = randomBytes(16).toString('base64');
   const available = open ? await service.availability() : { intro: false, standard: false };
-  const options = Object.entries(programme.routes).filter(([, offer]) => offer.intro ? available.intro : available.standard);
+  const options = Object.entries(programme.routes).filter(([route, offer]) =>
+    service.routeEnabled(route) && (offer.intro ? available.intro : available.standard));
   const publicForm = options.length ? `<p class="intro">We’ll email you a link to review the agreement and continue to Stripe.</p>
     <form class="form" action="${base}/" method="post">${field('action', 'request-link')}${field('referral', referral)}
       <fieldset><legend>Choose a payment option</legend><div class="options">${options.map(([route, offer], index) =>
@@ -101,19 +102,21 @@ async function landing(service, now, token, paused, referral) {
     { status: now() >= closes && !resume ? 410 : 200, nonce, cohort: cohortLabel(programme) });
 }
 
-function agreementForm(settings, programme, row, token, now) {
+function agreementForm(settings, service, row, token, now) {
+  const programme = service.programme;
   if (['creating', 'open'].includes(row.state)) {
     return page('Resume your checkout', `<p>Your agreement has been recorded.</p><form class="form" action="${base}/" method="post">
       ${field('action', 'accept')}${field('token', token)}<button type="submit">Continue to Stripe</button>${stripeNote}</form>`,
       { stage: 3, cohort: cohortLabel(programme) });
   }
-  if (row.state !== 'invited' || row.cohort !== programme.id || now() >= Date.parse(programme.closesAt)) {
+  if (row.state !== 'invited' || row.cohort !== programme.id || !service.routeEnabled(row.route) || now() >= Date.parse(programme.closesAt)) {
     return page('Invitation unavailable', '<p>Contact Mind and Method Academy about this enrolment.</p>',
       { status: 409, stage: 2, cohort: cohortLabel(programme) });
   }
   const offer = programme.routes[row.route];
   const schedule = offer.dueDates.map(due => `<li>${pounds(offer.later)} on ${escape(day(due))}</li>`).join('');
   return page('Review your agreement', `<section class="review-summary"><h2>${escape(offer.label)}</h2>
+    <p>Starts ${escape(day(programme.startsOn))}. Six-week intensive, six months of education and support, and 12 months of access to learning materials.</p>
     <p>Total programme fee <strong>${pounds(offer.total)}</strong>.</p>
     <ul><li>${pounds(offer.today)} today</li>${schedule}</ul></section>
     <p class="hint">Enrolment email: <strong>${escape(row.email)}</strong></p>
@@ -221,7 +224,7 @@ export function handler({ service, stripe, settings, now = Date.now }) {
           return page('Check your email', '<p>If an enrolment link can be issued for that email address, you’ll receive it shortly. Check your spam folder. If you already have a link, use it.</p>', { stage, cohort });
         }
         stage = 2;
-        if (form.get('action') === 'review') return agreementForm(settings, service.programme, await service.invitation(token), token, now);
+        if (form.get('action') === 'review') return agreementForm(settings, service, await service.invitation(token), token, now);
         if (form.get('action') !== 'accept') return unavailable();
         const checkout = await service.begin(token, {
           name: form.get('name'), agreed: form.get('agreed') === 'yes', version: form.get('version'), sha: form.get('sha'),

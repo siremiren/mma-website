@@ -59,13 +59,14 @@ The existing Stripe sandbox showed each customer's tested invoice/Customer linka
 | Variable | Value |
 | --- | --- |
 | BB_MODE | Leave unset until an approved test or live activation. Test accepts only test/restricted test Stripe keys. |
+| BB_ALLOW_INSTALMENTS | Instalments are off for new live enrolments unless set to true after separate clearance. This does not change already-issued checkouts or existing payment obligations. |
 | BB_PAUSE_ISSUANCE | Set true to stop new enrolments while keeping existing Checkout, Stripe webhook, balance drafts, confirmation and reconciliation working. |
 | BB_SITE_ORIGIN | Exact HTTPS application origin. The live origin is mindandmethodacademy.com. |
 | BB_AGREEMENT_URL, BB_AGREEMENT_VERSION, BB_AGREEMENT_SHA256 | Immutable PDF URL on the same origin, approved version and SHA-256 of the exact bytes. |
 | BB_ONBOARDING_URL | Optional HTTPS destination. Leave unset for a verified payment confirmation page and joining details sent manually by MMA. Live redirects, if configured, must use learn.mindandmethodacademy.com. |
 | BB_DATABASE_URL | Separate managed PostgreSQL URL, with sslmode=verify-full for production. |
 | BB_STRIPE_KEY, BB_WEBHOOK_SECRET | Mode-matched Stripe secret and endpoint signing secret. Scope API access to required Prices, Checkout, PaymentIntents and Invoices. |
-| BB_PRICE_INTRO_FULL, BB_PRICE_INTRO_DEPOSIT, BB_PRICE_STANDARD_FULL, BB_PRICE_STANDARD_FIRST | Four distinct matching, fixed GBP Stripe Price IDs. |
+| BB_PRICE_INTRO_FULL, BB_PRICE_INTRO_DEPOSIT, BB_PRICE_STANDARD_FULL, BB_PRICE_STANDARD_FIRST | Distinct matching fixed GBP Stripe Price IDs. An upfront-only live release needs only the two full-payment Prices. Test mode needs all four. |
 | BB_OPERATOR_TOKEN | Dedicated random bearer credential, minimum 32 characters. |
 | BB_RESEND_KEY, BB_EMAIL_FROM, BB_TEST_EMAIL_SINK | Scoped transactional Resend key and sender. In test mode, every message goes to the configured Resend simulator or the single approved test inbox. An inbox test requires private browser access via BB_SANDBOX_ACCESS_TOKEN. Omit the sink and sandbox access token in live. |
 | BB_COHORT_CONFIG | Optional JSON with id, label, startsOn, opensAt and closesAt (timezone required), introLimit, and the four routes (label, today, total, later in pence, intro boolean and dueDates array). Defaults to the January configuration in config.mjs. |
