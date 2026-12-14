@@ -201,7 +201,7 @@ test('creates one fixed card-only GBP Checkout Session for each route with uniqu
   for (const row of results) {
     const request = requests.find(params => params.client_reference_id === row.id);
     assert.equal(request.mode, 'payment');
-    assert.deepEqual(request.payment_method_types, ['card']);
+    assert.deepEqual(request.allowed_payment_method_types, ['card']);
     assert.equal(request.customer_creation, 'always');
     assert.equal(request.adaptive_pricing.enabled, false);
     assert.equal(request.automatic_tax.enabled, false);
