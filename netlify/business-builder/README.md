@@ -62,12 +62,12 @@ The existing Stripe sandbox showed each customer's tested invoice/Customer linka
 | BB_PAUSE_ISSUANCE | Set true to stop new enrolments while keeping existing Checkout, Stripe webhook, balance drafts, confirmation and reconciliation working. |
 | BB_SITE_ORIGIN | Exact HTTPS application origin. The live origin is mindandmethodacademy.com. |
 | BB_AGREEMENT_URL, BB_AGREEMENT_VERSION, BB_AGREEMENT_SHA256 | Immutable PDF URL on the same origin, approved version and SHA-256 of the exact bytes. |
-| BB_ONBOARDING_URL | Isolated HTTPS test destination, or the final live Systeme.io link on learn.mindandmethodacademy.com. |
+| BB_ONBOARDING_URL | Optional HTTPS destination. Leave unset for a verified payment confirmation page and joining details sent manually by MMA. Live redirects, if configured, must use learn.mindandmethodacademy.com. |
 | BB_DATABASE_URL | Separate managed PostgreSQL URL, with sslmode=verify-full for production. |
 | BB_STRIPE_KEY, BB_WEBHOOK_SECRET | Mode-matched Stripe secret and endpoint signing secret. Scope API access to required Prices, Checkout, PaymentIntents and Invoices. |
 | BB_PRICE_INTRO_FULL, BB_PRICE_INTRO_DEPOSIT, BB_PRICE_STANDARD_FULL, BB_PRICE_STANDARD_FIRST | Four distinct matching, fixed GBP Stripe Price IDs. |
 | BB_OPERATOR_TOKEN | Dedicated random bearer credential, minimum 32 characters. |
-| BB_RESEND_KEY, BB_EMAIL_FROM, BB_TEST_EMAIL_SINK | Scoped transactional Resend key and sender. Test redirects all mail to the configured Resend simulator, delivered@resend.dev or bounced@resend.dev. Omit the sink in live. |
+| BB_RESEND_KEY, BB_EMAIL_FROM, BB_TEST_EMAIL_SINK | Scoped transactional Resend key and sender. In test mode, every message goes to the configured Resend simulator or the single approved test inbox. An inbox test requires private browser access via BB_SANDBOX_ACCESS_TOKEN. Omit the sink and sandbox access token in live. |
 | BB_COHORT_CONFIG | Optional JSON with id, label, startsOn, opensAt and closesAt (timezone required), introLimit, and the four routes (label, today, total, later in pence, intro boolean and dueDates array). Defaults to the January configuration in config.mjs. |
 
 4. Register the context-specific Stripe snapshot webhook at /business-builder/enrolment/stripe for checkout.session.completed, checkout.session.async_payment_succeeded and checkout.session.expired. Verify mode, signing secret and delivery with the signed webhook. Use the normal test-card success and decline paths. Run through desktop/mobile, both signup channels, both price tiers, Option C with a separately configured test close, expiry and payment failure/recovery. Preview scheduled functions must run on demand. Inspect sandbox Resend message content and attachment, and the redirect in a private browser. Keep source protection via netlify.toml. Production requires successful hosted verification.

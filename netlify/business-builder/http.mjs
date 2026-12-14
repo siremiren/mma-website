@@ -113,7 +113,7 @@ export function handler({ service, stripe, settings, now = Date.now }) {
     const operator = path === base + '/operator';
     const tokenFromCookie = () => request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-bb-invitation=([a-f0-9]{64})(?:;|$)/)?.[1];
     try {
-      if (settings.captureMail && !operator && path !== base + '/stripe') {
+      if (settings.sandboxAccess && !operator && path !== base + '/stripe') {
         const supplied = Buffer.from(request.headers.get('authorization') ?? '');
         const expected = Buffer.from('Basic ' + Buffer.from('qa:' + settings.sandboxAccess).toString('base64'));
         if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
@@ -122,7 +122,7 @@ export function handler({ service, stripe, settings, now = Date.now }) {
           } });
         }
       }
-      if (!settings.live && settings.captureMail && request.method === 'GET') {
+      if (!settings.live && settings.sandboxAccess && request.method === 'GET') {
         if (path === base + '/sandbox/fixture.pdf') return new Response(sandboxPdf, {
           headers: { ...headers, 'Content-Type': 'application/pdf' },
         });
@@ -160,7 +160,9 @@ export function handler({ service, stripe, settings, now = Date.now }) {
         if (!/^cs_(test|live)_[a-zA-Z0-9]+$/.test(sessionId ?? '') ||
             sessionId !== row.session_id) return unavailable();
         if (row.state === 'paid') {
-          const destination = new URL(await service.onboardingFor(row.id));
+          const onboarding = await service.onboardingFor(row.id);
+          if (!onboarding) return page('Payment confirmed', '<p>Check your email for your enrolment confirmation and Participant Agreement. Mind and Method Academy will email your joining details separately.</p>');
+          const destination = new URL(onboarding);
           destination.searchParams.set('session_id', sessionId);
           return redirect(destination.href);
         }

@@ -401,6 +401,27 @@ test('has no active configuration by default and rejects a mismatched Stripe key
   assert.equal(cohort, 'business-builder-2027-01');
 });
 
+test('verifies payment and confirms by email without an onboarding URL', async () => {
+  const fallback = { ...settings, onboarding: null };
+  const manual = checkoutService({ db, stripe, settings: fallback, now: () => now,
+    fetchAgreement: async () => new Response(agreementBytes), sendMail: (message, key) => deliver(message, key) });
+  const portal = handler({ service: manual, stripe, settings: fallback, now: () => now });
+  const invitation = await manual.invite('manual-handoff@example.test', 'intro-deposit');
+  const token = new URL(invitation.url).hash.slice(1);
+  await manual.begin(token, input);
+  const record = await manual.status(invitation.id);
+  const returned = new Request(fallback.origin + base + '/return?session_id=' + record.session_id,
+    { headers: { Cookie: '__Host-bb-invitation=' + token } });
+  assert.equal((await portal(returned)).status, 202);
+  await manual.record(pay(await stripe.checkout.sessions.retrieve(record.session_id)));
+  await manual.sendConfirmation(record.id);
+  const confirmed = await portal(returned);
+  assert.equal(confirmed.status, 200);
+  assert.match(await confirmed.text(), /Payment confirmed.*joining details separately/s);
+  assert.match(mail.at(-1).message.text, /joining details separately/);
+  assert.equal(Buffer.from(mail.at(-1).message.attachments[0].content, 'base64').toString(), agreementBytes);
+});
+
 test('public email verification leads through the same acceptance gate without reserving on request', async () => {
   const portal = handler({ service, stripe, settings, now: () => now });
   const publicPost = data => portal(new Request(settings.origin + base + '/', {

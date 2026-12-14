@@ -18,6 +18,7 @@ export function confirmationFor(row) {
       ...(!schedule.length ? ['Your programme fee is paid in full.'] : ['We will send your Stripe balance invoice separately. You make each instalment payment yourself.']),
       '',
       'Your accepted Participant Agreement version ' + row.agreement_version + ' is attached.',
+      ...(!offer.onboarding ? ['Mind and Method Academy will email your joining details separately.'] : []),
       'Enquiries: info@mindandmethodacademy.com',
     ].join('\n'),
     attachments: [{
@@ -29,7 +30,7 @@ export function confirmationFor(row) {
 
 export function mailer(resend, settings) {
   return async (message, idempotencyKey) => {
-    // Sandbox Mail always goes to Resend's simulator. Receipts contain only synthetic data in that environment.
+    // Test-mode mail goes only to the configured simulator or controlled inbox.
     const { data, error } = await resend.emails.send({
       ...message, from: settings.emailFrom, to: [settings.testSink ?? message.to],
     }, { idempotencyKey });

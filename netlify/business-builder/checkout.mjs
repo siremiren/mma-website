@@ -117,7 +117,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
   }
 
   async function checkAgreement() {
-    const headers = settings.captureMail && new URL(settings.agreementUrl).pathname === base + '/sandbox/fixture.pdf' ?
+    const headers = settings.sandboxAccess && new URL(settings.agreementUrl).pathname === base + '/sandbox/fixture.pdf' ?
       { Authorization: 'Basic ' + Buffer.from('qa:' + settings.sandboxAccess).toString('base64') } : {};
     const response = await fetchAgreement(settings.agreementUrl, { headers, redirect: 'error', signal: AbortSignal.timeout(5000) });
     if (!response.ok || Number(response.headers.get('content-length')) > 5_000_000) {
@@ -402,8 +402,8 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
   async function onboardingFor(id) {
     const row = await sqlOne(db, `SELECT a.offer FROM bb_acceptances a JOIN bb_enrolments e
       ON e.id=a.enrolment_id WHERE a.enrolment_id=$1 AND e.state='paid'`, [id]);
-    if (!row?.offer.onboarding) throw new UserError(409, 'Onboarding is unavailable for this payment.');
-    return row.offer.onboarding;
+    if (!row) throw new UserError(409, 'Onboarding is unavailable for this payment.');
+    return row.offer.onboarding ?? null;
   }
 
   async function resolveUnbound(id) {
