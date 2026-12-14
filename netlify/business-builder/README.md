@@ -1,64 +1,89 @@
-# Business Builder January 2027 checkout
+# Business Builder payment and enrolment operations
 
-This draft adds an invitation-only gate to the existing Netlify site. It is disabled by default. The changes depend on the approved agreement from the separate legal PR and the final Systeme.io onboarding URL.
+Draft PR #30 supplies the Netlify functions and PostgreSQL schema. The payment feature is off with BB_MODE unset. Legal PR #29 is the separate source of the approved participant agreement. Systeme.io is the onboarding destination. Stripe is the sole payment and invoice platform.
 
-## Operation
+## Customer flow and January payment schedule
 
-1. The operator assigns the expected payer email and one of four agreed routes, then privately sends the invitation. The invitation token lives in a URL fragment and is stored as a SHA-256 digest. The enrolment page clears the fragment before form submission. Treat the link as a bearer invitation. The participant enters a legal name and accepts the versioned document and the displayed schedule before checkout.
-2. The server verifies the exact agreement PDF bytes and the active Stripe Price amount, currency, mode and type. A PostgreSQL transaction stores the acceptance timestamp, version, immutable PDF URL and hash, exact declaration, participant and offer snapshot. A shared advisory lock serialises both introductory routes. PostgreSQL is the source of truth for the 20 paid or reserved introductory places. The existing January register is the operator's reconciliation view.
-3. The server creates a card-only, one-off GBP Stripe Checkout Session for the verified invitation, with a reusable Stripe Customer, a fixed expiry and no adaptive pricing or VAT. Retries reuse the same Stripe idempotency key and Session. The signed webhook and fresh Stripe lookups verify the mode, route, amount, currency, Customer, payer, PaymentIntent, paid status, agreement reference and event time. The return page only forwards a verified invitation holder to Systeme.io. Its Session ID is a reconciliation reference. Gate actual course access and operational onboarding messages on verified payment and agreement acceptance.
-4. After a verified initial payment, the operator can create one unsent Stripe balance draft on the original Customer. Apply **Request in multiple instalments** in Stripe Dashboard and confirm two £449 payments for the £898 balance or two £499 payments for the £998 balance. Both are due on **30 January and 28 February 2027**. Verify the preview before sending. The implementation never auto-finalises, charges a saved card, or creates a subscription.
+Public enrolment starts at /business-builder/enrolment/. The prospective participant chooses an available payment option and verifies the email address using the short-lived link. The private route starts with a bearer invitation issued after a consultation. In both cases, the participant confirms their legal name and accepts an immutable PDF and exact fee schedule before checkout. An optional ref URL parameter or operator referral field records a candidate affiliate code for reconciliation. It grants no eligibility or commission.
 
-### Deadline and exceptions
+| Route | Initial payment | 30 January 2027 | 28 February 2027 | Total |
+| --- | ---: | ---: | ---: | ---: |
+| intro-full | £997 | — | — | £997 |
+| intro-deposit | £99 | £449 | £449 | £997 |
+| standard-full | £1,497 | — | — | £1,497 |
+| standard-first | £499 | £499 | £499 | £1,497 |
 
-Enrolment closes **28 December 2026 at 23:59 UK / UTC**. Sessions last an hour or expire at closure if sooner. Stripe requires at least 30 minutes to create a Session with an explicit expiry. This draft stops fresh issuance at **23:28 UK**, leaving one minute for API timing, while existing Sessions can continue until their displayed expiry. Approve and communicate that distinction before launch.
+Two introductory routes share 20 places across both channels. A PostgreSQL advisory transaction lock serialises admission. An accepted reservation occupies a place until verified payment or expiry. When reservations temporarily fill the allocation, the page explains that situation. The standard price becomes available when 20 qualifying payments are verified. A price change always requires the customer to review and accept the new option. An introductory refund can reopen a place before the deadline when the original payment and related obligations are fully resolved.
 
-Verified expiry releases the reservation. Declines and uncertain outcomes hold it while payment is possible. A scheduled Netlify function sweeps remaining known Sessions from closure, with the Stripe Session's own expiry as the primary cutoff. Preview schedules require manual invocation. Late payment, amount/payer mismatch, or an unexpected second Session is an operator exception. No onboarding or automatic refund occurs in those cases. A fully cancelled and refunded introductory enrolment can be released before closure after the function verifies the Stripe refund and any voided, unpaid balance invoice.
+**Option C.** New enrolments close at **23:59 UK on Monday 28 December 2026**. There is no earlier checkout issuance cutoff. A Checkout Session created before closure remains payable until its own 60-minute expiry. A Stripe-confirmed payment from that Session may arrive after enrolment closes. The scheduler operates only on sessions at or past their individual expiry. Its fallback runs every 15 minutes during enrolment and for four days after closure, allowing idle database compute to suspend between runs. Monitor and resolve any outstanding exceptions or queued confirmations before retirement. The Stripe server creation timestamp determines whether a checkout was issued in time. The server removes a late-created open Session arising from a provider race and never authorises a new issuance after the cutoff. A previously issued checkout can be resumed with its original browser or invitation. Balance invoices remain payable.
 
-Monitor enrolments in review and creating reservations without a Session ID. A lost Stripe create response can be retried with the original idempotency key. A Stripe completion or expiry event can bind the original Session if the response was lost. If Stripe never received the request, there is no expiry event. Resolve an uncertain reservation only after checking Stripe for open, paid, or expired Sessions. Keep the reusable test Payment Links away from the customer journey. They do not enforce agreement or capacity.
+## Financial and contractual records
 
-## Setup
+- PostgreSQL is authoritative for reservations and enrolment state. The January enrolment register is the operational reconciliation view. Export or reconcile via the operator functions using the enrolment UUID. Store the UUID, agreement version/hash, Stripe Checkout Session, PaymentIntent and Customer IDs, verified amount/time, email confirmation result, balance invoice and exception outcome. The implementation does not write to the existing spreadsheet automatically.
+- A participant has one active record per normalised verified email per cohort. Cross-address same-name records are flagged as operator candidates. Shared names are possible, so names alone cannot be used to merge or block real customers. Reconcile confirmed duplicates under the agreed cancellation and refund workflow.
+- The stored acceptance includes the exact declaration, timestamp, participant name and email, immutable PDF URI/version/SHA-256, and the accepted offer and schedule. The database archives the exact PDF once per hash. Confirmation is queued only on verified payment, contains the total, initial amount and balance dates, and attaches the accepted PDF from the archive. Resend acceptance means submitted, not inbox delivery. Review the provider delivery activity and resolve bounces or unconfirmed sends. The email idempotency key is scoped to the enrolment. After 23 hours of uncertain attempts, automation stops for operator review.
+- Stripe Checkout creates reusable Customers, uses one-off card payment, and disables VAT calculation and local currency conversion at Session level. The signed webhook and retrieved Stripe objects must agree with the reserved route and amount. The browser cannot grant enrolment. The same browser with the invitation cookie can reach Systeme.io only after verification. The redirected Session ID is a reconciliation reference. Course access depends on the verified register and an authorised operational access step, not the Systeme.io page itself.
+- The operator status response distinguishes accepted, issuing, open, paid, review, expired, released and cancelled, and reports invoice state and whether the fee is complete. Review late-created, unexpected or mismatched payments in Stripe before making refund decisions.
 
-Configure these server-side Netlify Functions environment variables in the intended deployment context. Use completely separate Stripe credentials, Prices, webhook and PostgreSQL data for sandbox tests and production.
+## Operator steps
 
-| Variable | Purpose |
+Use an authenticated POST to /business-builder/enrolment/operator from a trusted workstation. Supply the private bearer token without placing it in history, a document, a URL or a browser page. The endpoint has no public admin session.
+
+| Action | Inputs and procedure |
 | --- | --- |
-| BB_MODE | Unset keeps the feature off. Set test in an isolated rehearsal, and live only after approval. |
-| BB_SITE_ORIGIN | Exact HTTPS origin for the enrolment steps and return. |
-| BB_AGREEMENT_URL, BB_AGREEMENT_VERSION, BB_AGREEMENT_SHA256 | Approved immutable PDF on the same origin, version identifier and lowercase SHA-256. |
-| BB_ONBOARDING_URL | Final HTTPS Systeme.io onboarding page. The live configuration expects learn.mindandmethodacademy.com. |
-| BB_DATABASE_URL | TLS connection string for transactional PostgreSQL, preferably pooled. |
-| BB_STRIPE_KEY, BB_WEBHOOK_SECRET | Mode-specific, server-only Stripe credentials. Scope the API key for required Checkout, price, payment and invoice access. |
-| BB_PRICE_INTRO_FULL, BB_PRICE_INTRO_DEPOSIT, BB_PRICE_STANDARD_FULL, BB_PRICE_STANDARD_FIRST | Four distinct one-time Prices for £997, £99, £1,497 and £499 respectively. |
-| BB_OPERATOR_TOKEN | Random private bearer credential, at least 32 characters. |
+| invite | Supply email, route and optional referral. Send the private URL to the intended payer through the existing consultation workflow. |
+| status | Supply id. Match the authoritative result to the register. Look up the PaymentIntent and Customer in Stripe. Check the Resend message using the returned provider ID. |
+| draft-invoice | Supply id for a verified instalment enrolment. Open the unsent linked draft. Select **Request in multiple instalments**, replace the default schedule with two equal payments on the applicable dates, inspect tax, balance, Customer and invoice preview, then issue the invoice in Stripe only when authorised. |
+| submit-confirmation | Supply id. Invokes the confirmation queue's protected submission path, useful for sandbox previews where scheduled functions do not run. Verify submission and PDF with synthetic evidence. |
+| payment-exceptions | Reports the most recent 100 recorded exceptions with Stripe identifiers. Match the payment, agreement and refund evidence before taking action. |
+| duplicate-candidates | Returns same-name records for the current cohort. Verify whether these are actually the same person before correcting the register. |
+| resolve-unbound | Supply id at least five minutes after the expected expiry of an interrupted issuance. Searches the bounded Stripe issuance window. Releases only on a complete scan with no Session or a verified expired, unpaid Session. If a paid Session is found, arrange signed Stripe event redelivery and reconcile. An incomplete scan or multiple matches requires manual review. |
+| release-refunded-place | Supply id after confirming cancellation, a full initial refund and any related voided unpaid invoice in Stripe. Before closure it releases a qualifying introductory reservation. A previously paid balance invoice or credit-note case requires manual reconciliation and authorised review rather than an automatic release. |
 
-Apply [schema.sql](schema.sql) with a migration role. Give the restricted application role SELECT/INSERT/UPDATE on bb_enrolments, SELECT/INSERT only on bb_acceptances, and INSERT on bb_payment_exceptions. Restrict operational exports to authorised staff and agree retention and backups before accepting real data. Netlify's existing publish directory is the repository root. A forced 404 excludes the server-source directory from public HTTP access.
+For a test example, read the operator credential into a non-echoed environment variable or your approved secret manager, POST JSON with action and arguments, and unset local session credentials afterward. Test admin operations should use synthetic participants. Do not trigger refunds or live communications merely to check integration wiring.
 
-Configure a Stripe snapshot webhook at /business-builder/enrolment/stripe for checkout.session.completed, checkout.session.async_payment_succeeded and checkout.session.expired. Confirm the webhook verifies the raw signature. Use the January register to match the consent record, Session, PaymentIntent, Customer and invoice IDs. Preserve the exact PDF bytes and send approved contract confirmation and the accepted document as part of the operational communications process.
+### Invoice reminders and scheduled dates
 
-The legal draft in PR #29 at commit ddd372443d15735bedfa13dc6f4c9a0721b0ff2e contains version 1.0 with SHA-256 72510bd36d196fdb03fe391f92e7b09e3117f265f79f5be546eee2b06e8b8194. This is a reference for the draft only. Recompute against the final approved PDF and archive the exact bytes. Use a new immutable URL for a new version.
+The existing Stripe sandbox showed each customer's tested invoice/Customer linkage, a declined instalment, a successful retry and the correct outstanding second instalment for both balances. To verify future-date reminder delivery under the replacement integration, use a dedicated Stripe sandbox test invoice with dates spaced near the test window, select payment reminders only in that sandbox and inspect Stripe delivery and reminder settings against a synthetic recipient. Verify the missed-payment and follow-up reminder state, then retry successfully and confirm the remaining balance. The actual January/February reminder delivery still needs monitoring. A balance draft created by this app deliberately has no active two-part schedule until the operator applies and checks it. No subscriptions or automatic debit are configured.
 
-### Operator API
+## Isolated sandbox and production prerequisites
 
-POST JSON to /business-builder/enrolment/operator with the private bearer credential. Use an authorised workstation and keep the credential and participant data out of logs and shell history.
+1. Apply [schema.sql](schema.sql) to a dedicated empty PostgreSQL database for the sandbox. Use [permissions.sql](permissions.sql) with a restricted application login separate from the migration/backup role. Before production, use a different database/branch and credentials, verify TLS and enable suitable backup retention. This is the consolidated schema for a new deployment. If an earlier PR #30 prototype database exists with actual records, preserve it and migrate deliberately, including PDF archives. CREATE IF NOT EXISTS is not a migration of an older schema.
+2. Use an isolated, access-controlled Netlify sandbox or approved deploy context. The production project and preview settings require authorised Netlify access. Keep all variables server-side and context-scoped. Use test Stripe credentials, four verified test Prices, a test snapshot webhook, and the Resend delivered simulator. Use a synthetic fixture PDF and an HTTPS test onboarding page. The live cohort must use the reviewed, immutable PDF and real final onboarding URL. Do not link the public offer page to the new route before production authorisation.
+3. Set these Netlify Functions variables.
 
-| Action | Input | Result |
-| --- | --- | --- |
-| invite | email and route | Enrolment ID and private invitation. Routes are intro-full, intro-deposit, standard-full and standard-first. |
-| status | id | Agreement acceptance, status and Stripe references. |
-| draft-invoice | id | One unsent balance draft, fixed dates and amount. |
-| release-refunded-place | id | Releases a fully resolved introductory place before closure. |
+| Variable | Value |
+| --- | --- |
+| BB_MODE | Leave unset until an approved test or live activation. Test accepts only test/restricted test Stripe keys. |
+| BB_PAUSE_ISSUANCE | Set true to stop new enrolments while keeping existing Checkout, Stripe webhook, balance drafts, confirmation and reconciliation working. |
+| BB_SITE_ORIGIN | Exact HTTPS application origin. The live origin is mindandmethodacademy.com. |
+| BB_AGREEMENT_URL, BB_AGREEMENT_VERSION, BB_AGREEMENT_SHA256 | Immutable PDF URL on the same origin, approved version and SHA-256 of the exact bytes. |
+| BB_ONBOARDING_URL | Isolated HTTPS test destination, or the final live Systeme.io link on learn.mindandmethodacademy.com. |
+| BB_DATABASE_URL | Separate managed PostgreSQL URL, with sslmode=verify-full for production. |
+| BB_STRIPE_KEY, BB_WEBHOOK_SECRET | Mode-matched Stripe secret and endpoint signing secret. Scope API access to required Prices, Checkout, PaymentIntents and Invoices. |
+| BB_PRICE_INTRO_FULL, BB_PRICE_INTRO_DEPOSIT, BB_PRICE_STANDARD_FULL, BB_PRICE_STANDARD_FIRST | Four distinct matching, fixed GBP Stripe Price IDs. |
+| BB_OPERATOR_TOKEN | Dedicated random bearer credential, minimum 32 characters. |
+| BB_RESEND_KEY, BB_EMAIL_FROM, BB_TEST_EMAIL_SINK | Scoped transactional Resend key and sender. Test redirects all mail to the configured Resend simulator, delivered@resend.dev or bounced@resend.dev. Omit the sink in live. |
+| BB_COHORT_CONFIG | Optional JSON with id, label, startsOn, opensAt and closesAt (timezone required), introLimit, and the four routes (label, today, total, later in pence, intro boolean and dueDates array). Defaults to the January configuration in config.mjs. |
 
-## Tests and cost
+4. Register the context-specific Stripe snapshot webhook at /business-builder/enrolment/stripe for checkout.session.completed, checkout.session.async_payment_succeeded and checkout.session.expired. Verify mode, signing secret and delivery with the signed webhook. Use the normal test-card success and decline paths. Run through desktop/mobile, both signup channels, both price tiers, Option C with a separately configured test close, expiry and payment failure/recovery. Preview scheduled functions must run on demand. Inspect sandbox Resend message content and attachment, and the redirect in a private browser. Keep source protection via netlify.toml. Production requires successful hosted verification.
+5. For legal PR #29, draft commit ddd372443d15735bedfa13dc6f4c9a0721b0ff2e contains version 1.0 with SHA-256 72510bd36d196fdb03fe391f92e7b09e3117f265f79f5be546eee2b06e8b8194. This is draft evidence. Obtain the approved version and recompute the SHA-256 from the final published bytes. Agree contract confirmation wording and applicable consumer-rights steps with the legal workstream. Changes to the offer must be separately accepted by the participant.
+6. For activation, merge the approved legal PR and approved checkout PR only with explicit owner authorisation. Provision the live fixed Price IDs, restrict database and Stripe keys, configure production webhook, approved PDF and onboarding URL, and verified sender. Deploy with issuance paused, verify legal PDF bytes and signed webhook operation, then unpause and connect the offer link only after the release checklist passes. Monitor capacity, exceptions, delivery, pending invoices, and register reconciliation daily. Reconfirm the scheduled function and closure timing. Never expose reusable Payment Links as the public route.
 
-Run npm ci and npm run test:business-builder. The 12 tests passed against PGlite and local PostgreSQL 18.3 with independent connections. They cover agreement version/hash, concurrent and duplicate requests (25 introductory attempts across both routes, exactly 20 reservations), signed webhooks, verification and exceptions, expiry and deadline, balance-invoice draft idempotency, refunds and verified redirect. Stripe responses were simulated in the repository tests. The earlier account sandbox tests separately verified payment amounts, payment events, and manually configured invoice plans.
+### Rollback, data and future cohorts
 
-Before release, provision the test database and mode-specific Stripe configuration on an isolated Netlify environment. Test the hosted browser flow against actual Stripe sandbox for all routes, including signed webhook delivery, actual Customer linkage, the closure sweep and the final redirect. No hosted deployment or new account-side infrastructure has been created with this branch.
+Pause issuance first with BB_PAUSE_ISSUANCE=true and redeploy that context. Remove the sales entry point if necessary. Keep webhook and job available until all issued checkouts and email drafts reconcile. Do not revoke keys prematurely or expire legitimate Option C checkouts early. Keep Stripe invoice pages usable for existing obligations. Revert the deployment only after preserving the database, agreement archive, audit references and operational ability to settle any outstanding sessions. A suspected key compromise requires defensive rotation and reconciliation.
 
-One persistent transactional PostgreSQL database is the additional runtime dependency. Reuse an authorised database or use Netlify Database on an eligible credit-based plan. Netlify Database uses compute and bandwidth credits. A hosted PostgreSQL free tier is another option, subject to account allowances, backup requirements and data-processing terms. Existing Stripe Payments and Invoicing Starter charges apply. No separate web server, signature platform, paid workflow service or Stripe Billing subscription is needed.
+The application role has no deletion/update access to agreement archives or acceptance rows. Treat the database, exports, backup and Resend delivery logs as restricted personal data. Write and approve the retention periods for abandoned verification records, accepted contracts, payment references, exception logs and backups separately. The job removes short-lived rate buckets and marks stale unused links expired. Purge abandoned records under the approved retention schedule using a privileged maintenance role, not the application. Encrypt backups, record the backup window, perform a restore to a private test database and verify hashes and reconciliation before launch. Review processor terms, regions, subprocessors, UK transfer tools and contract-specific privacy notice. Reference providers below and have MMA confirm the actual account options and terms.
 
-- [Netlify Database](https://docs.netlify.com/build/data-and-storage/netlify-database/)
-- [Netlify scheduled functions](https://docs.netlify.com/build/functions/scheduled-functions/)
-- [Neon pricing](https://neon.com/pricing)
-- [Stripe checkout expiry and configuration](https://docs.stripe.com/api/checkout/sessions/create)
-- [Stripe invoice payment plans](https://docs.stripe.com/invoicing/payment-plans)
+Each enrolment records a cohort and immutable offer. The accepted schedule and PDF remain the source for older confirmations and balance invoices. Do not repoint prices or documents to revise obligations. Set a fresh cohort configuration, price IDs, offer dates and version when starting a new cohort. Keep active old Stripe events and existing balance invoices reconcilable. Only one new intake is configured at a time.
+
+- [Stripe UK pricing](https://stripe.com/gb/pricing)
+- [Stripe Invoicing Starter pricing](https://stripe.com/gb/invoicing/pricing)
+- [Stripe Privacy Centre and transfer terms](https://stripe.com/gb/legal/privacy-center)
+- [Netlify Database eligibility and metering](https://docs.netlify.com/build/data-and-storage/netlify-database/)
+- [Netlify DPA](https://www.netlify.com/pdf/netlify-dpa.pdf)
+- [Neon pricing and free-tier limits](https://neon.com/pricing)
+- [Neon commercial terms](https://neon.com/platform-terms)
+- [Resend DPA](https://resend.com/legal/dpa)
+- [Resend idempotency](https://resend.com/docs/dashboard/emails/idempotency-keys)

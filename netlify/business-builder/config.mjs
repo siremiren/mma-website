@@ -40,10 +40,71 @@ export function config(env) {
       !(env.BB_DATABASE_URL ?? '').startsWith('postgres')) {
     throw new Error('Incomplete Business Builder configuration');
   }
+  const database = new URL(env.BB_DATABASE_URL);
+  if (!['postgres:', 'postgresql:'].includes(database.protocol) ||
+      (live && database.searchParams.get('sslmode') !== 'verify-full')) {
+    throw new Error('Configure a verified TLS connection for production PostgreSQL');
+  }
+  const programme = cohortConfiguration(env.BB_COHORT_CONFIG);
+  const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!/^re_/.test(env.BB_RESEND_KEY ?? '') || !email.test(env.BB_EMAIL_FROM ?? '') ||
+      (!live && !['delivered@resend.dev', 'bounced@resend.dev'].includes(env.BB_TEST_EMAIL_SINK)) ||
+      (live && (!env.BB_EMAIL_FROM.endsWith('@mindandmethodacademy.com') || env.BB_TEST_EMAIL_SINK))) {
+    throw new Error('Configure a transactional sender and a provider test mailbox for sandbox');
+  }
   return {
+    programme, paused: env.BB_PAUSE_ISSUANCE === 'true', resendKey: env.BB_RESEND_KEY, emailFrom: env.BB_EMAIL_FROM,
+    testSink: live ? null : env.BB_TEST_EMAIL_SINK,
     live, origin: origin.origin, agreementUrl: agreement.href, agreementVersion: env.BB_AGREEMENT_VERSION,
     agreementSha: env.BB_AGREEMENT_SHA256, onboarding: onboarding.href, prices,
     dbUrl: env.BB_DATABASE_URL, stripeKey: env.BB_STRIPE_KEY,
     webhook: env.BB_WEBHOOK_SECRET, operatorToken: env.BB_OPERATOR_TOKEN,
   };
+}
+
+export const january = {
+  id: cohort, label: 'Business Builder — January 2027', startsOn: '2027-01-12',
+  opensAt: '2026-12-14T00:00:00Z', closesAt: '2026-12-28T23:59:00Z',
+  introLimit, routes,
+};
+export const deadline = date => new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London', dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23',
+}).format(new Date(date)) + ' UK time';
+export const day = date => new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London', dateStyle: 'long',
+}).format(new Date(date + 'T12:00:00Z'));
+
+function cohortConfiguration(value) {
+  const programme = value ? JSON.parse(value) : january;
+  const { id, label, startsOn, opensAt, closesAt, introLimit: limit } = programme;
+  const date = value => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value ?? '')) return false;
+    const parsed = new Date(value);
+    return Number.isFinite(+parsed) && parsed.toISOString().slice(0, 10) === value;
+  };
+  const timestamp = value => typeof value === 'string' && /(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
+  if (!/^[a-z0-9-]{1,60}$/.test(id ?? '') || typeof label !== 'string' || !label.trim() || label.length > 100 ||
+      !date(startsOn) || !timestamp(opensAt) || !timestamp(closesAt) ||
+      Date.parse(opensAt) >= Date.parse(closesAt) || Date.parse(closesAt) >= Date.parse(startsOn) ||
+      !Number.isSafeInteger(limit) || limit < 0 || !programme.routes ||
+      Object.keys(programme.routes).length !== Object.keys(routes).length) throw new Error('Invalid Business Builder cohort');
+  const expected = Object.keys(routes);
+  for (const route of expected) {
+    const offer = programme.routes[route];
+    if (!offer || typeof offer.label !== 'string' || !offer.label.trim() || offer.label.length > 80 ||
+        !Number.isSafeInteger(offer.today) || offer.today < 30 || !Number.isSafeInteger(offer.later) || offer.later < 0 ||
+        !Number.isSafeInteger(offer.total) || offer.total > 99999999 ||
+        !Array.isArray(offer.dueDates) || offer.intro !== routes[route].intro || Boolean(offer.later) !== Boolean(routes[route].later) ||
+        offer.dueDates.length !== (offer.later ? 2 : 0) ||
+        offer.total !== offer.today + offer.later * offer.dueDates.length ||
+        offer.dueDates.some((due, i) => !date(due) || due <= startsOn || (i > 0 && due <= offer.dueDates[i - 1]))) {
+      throw new Error('Invalid Business Builder payment schedule');
+    }
+  }
+  if (programme.routes['intro-full'].total !== programme.routes['intro-deposit'].total ||
+      programme.routes['standard-full'].total !== programme.routes['standard-first'].total ||
+      programme.routes['intro-full'].total >= programme.routes['standard-full'].total) {
+    throw new Error('The fee must match across the two routes for each price tier');
+  }
+  return programme;
 }

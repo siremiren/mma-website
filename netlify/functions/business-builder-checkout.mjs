@@ -1,10 +1,10 @@
 import { handler } from '../business-builder/http.mjs';
 import { runtime } from '../business-builder/runtime.mjs';
 
-export default async request => {
+export default async (request, context) => {
   const services = runtime();
   if (!services) return new Response('Not found', { status: 404, headers: { 'Cache-Control': 'no-store' } });
-  return handler(services)(request);
+  return handler(services)(request, context);
 };
 
 export const config = { path: [
