@@ -9,5 +9,6 @@ export default async (request, context) => {
 
 export const config = { path: [
   '/business-builder/enrolment', '/business-builder/enrolment/',
+  '/business-builder/enrolment/sandbox/fixture.pdf', '/business-builder/enrolment/sandbox/onboarding',
   '/business-builder/enrolment/return', '/business-builder/enrolment/stripe', '/business-builder/enrolment/operator',
 ] };

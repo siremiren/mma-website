@@ -45,6 +45,9 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
     if (email.length > 254 || !/^[a-z0-9.!#$%&'*+/=?^_{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email) || !Object.hasOwn(routes, route)) {
       throw new UserError(400, 'Supply a valid email and payment route.');
     }
+    if (settings.captureMail && !email.endsWith('@example.test')) {
+      throw new UserError(400, 'Use a synthetic @example.test address in this test environment.');
+    }
     if (referral && (typeof referral !== 'string' || !/^[a-zA-Z0-9_-]{1,32}$/.test(referral))) {
       throw new UserError(400, 'The referral code is invalid.');
     }
@@ -114,7 +117,9 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
   }
 
   async function checkAgreement() {
-    const response = await fetchAgreement(settings.agreementUrl, { redirect: 'error', signal: AbortSignal.timeout(5000) });
+    const headers = settings.captureMail && new URL(settings.agreementUrl).pathname === base + '/sandbox/fixture.pdf' ?
+      { Authorization: 'Basic ' + Buffer.from('qa:' + settings.sandboxAccess).toString('base64') } : {};
+    const response = await fetchAgreement(settings.agreementUrl, { headers, redirect: 'error', signal: AbortSignal.timeout(5000) });
     if (!response.ok || Number(response.headers.get('content-length')) > 5_000_000) {
       throw new UserError(503, 'The agreement is temporarily unavailable.');
     }
@@ -426,6 +431,14 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
     return { released: Boolean(result) };
   }
 
+  async function sandboxMail(email) {
+    if (settings.live || !settings.captureMail) throw new UserError(404, 'Unavailable.');
+    email = normaliseEmail(email);
+    if (!email.endsWith('@example.test')) throw new UserError(400, 'Use a synthetic test address.');
+    return (await db.query(`SELECT id,message,recorded_at FROM bb_sandbox_mail
+      WHERE message->>'to'=$1 ORDER BY recorded_at DESC LIMIT 5`, [email])).rows;
+  }
+
   async function duplicateCandidates() {
     return (await db.query(`SELECT lower(regexp_replace(a.participant_name,'[[:space:]]+',' ','g')) AS normalised_name,
       array_agg(e.id ORDER BY e.created_at) AS enrolment_ids FROM bb_acceptances a
@@ -440,5 +453,5 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
   }
 
   return { programme, availability, invitation, invite, requestLink, begin, record, sweep,
-    sendConfirmation, draftInvoice, status, releaseRefund, exceptions, duplicateCandidates, resolveUnbound, onboardingFor };
+    sendConfirmation, draftInvoice, status, releaseRefund, exceptions, duplicateCandidates, sandboxMail, resolveUnbound, onboardingFor };
 }

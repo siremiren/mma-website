@@ -1,6 +1,7 @@
 import pg from 'pg';
 import Stripe from 'stripe';
 import { Resend } from 'resend';
+import { captureMailer } from './sandbox.mjs';
 import { mailer } from './mail.mjs';
 import { config } from './config.mjs';
 import { checkoutService } from './checkout.mjs';
@@ -31,7 +32,7 @@ export function runtime() {
     },
   };
   const stripe = new Stripe(settings.stripeKey, { apiVersion: '2026-11-18.endive', timeout: 5000, maxNetworkRetries: 1 });
-  const sendMail = mailer(new Resend(settings.resendKey), settings);
+  const sendMail = settings.captureMail ? captureMailer(db) : mailer(new Resend(settings.resendKey), settings);
   cached = { settings, stripe, service: checkoutService({ settings, db, stripe, sendMail }) };
   return cached;
 }

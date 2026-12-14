@@ -47,13 +47,16 @@ export function config(env) {
   }
   const programme = cohortConfiguration(env.BB_COHORT_CONFIG);
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-  if (!/^re_/.test(env.BB_RESEND_KEY ?? '') || !email.test(env.BB_EMAIL_FROM ?? '') ||
+  const captureMail = env.BB_MAIL_MODE === 'sandbox-capture';
+  if (captureMail && (env.BB_SANDBOX_ACCESS_TOKEN?.length ?? 0) < 32) throw new Error('Sandbox capture requires private browser access');
+  if (live && captureMail) throw new Error('Production requires a real transactional email provider');
+  if (!captureMail && (!/^re_/.test(env.BB_RESEND_KEY ?? '') || !email.test(env.BB_EMAIL_FROM ?? '') ||
       (!live && !['delivered@resend.dev', 'bounced@resend.dev'].includes(env.BB_TEST_EMAIL_SINK)) ||
-      (live && (!env.BB_EMAIL_FROM.endsWith('@mindandmethodacademy.com') || env.BB_TEST_EMAIL_SINK))) {
+      (live && (!env.BB_EMAIL_FROM.endsWith('@mindandmethodacademy.com') || env.BB_TEST_EMAIL_SINK)))) {
     throw new Error('Configure a transactional sender and a provider test mailbox for sandbox');
   }
   return {
-    programme, paused: env.BB_PAUSE_ISSUANCE === 'true', resendKey: env.BB_RESEND_KEY, emailFrom: env.BB_EMAIL_FROM,
+    programme, captureMail, sandboxAccess: env.BB_SANDBOX_ACCESS_TOKEN, paused: env.BB_PAUSE_ISSUANCE === 'true', resendKey: env.BB_RESEND_KEY, emailFrom: env.BB_EMAIL_FROM,
     testSink: live ? null : env.BB_TEST_EMAIL_SINK,
     live, origin: origin.origin, agreementUrl: agreement.href, agreementVersion: env.BB_AGREEMENT_VERSION,
     agreementSha: env.BB_AGREEMENT_SHA256, onboarding: onboarding.href, prices,

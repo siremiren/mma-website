@@ -8,6 +8,7 @@ import Stripe from 'stripe';
 import { checkoutService, digest } from './checkout.mjs';
 import { base, closeAt, cohort, config, january, routes } from './config.mjs';
 import { handler } from './http.mjs';
+import { captureMailer, sandboxPdf } from './sandbox.mjs';
 
 const agreementBytes = '%PDF-1.4 synthetic contract fixture';
 const settings = {
@@ -58,12 +59,13 @@ before(async () => {
   await engine.exec(await readFile(new URL('./schema.sql', import.meta.url), 'utf8'));
   if (testDatabase) {
     await engine.exec(await readFile(new URL('./permissions.sql', import.meta.url), 'utf8'));
+    await engine.exec('GRANT SELECT, INSERT ON bb_sandbox_mail TO bb_app');
     await assert.rejects(db.query('UPDATE bb_agreements SET pdf=pdf'), { code: '42501' });
   }
 });
 
 beforeEach(async () => {
-  await engine.exec('TRUNCATE bb_payment_exceptions, bb_confirmation_queue, bb_acceptances, bb_agreements, bb_enrolments, bb_rate_limits');
+  await engine.exec('TRUNCATE bb_payment_exceptions, bb_confirmation_queue, bb_acceptances, bb_agreements, bb_enrolments, bb_rate_limits, bb_sandbox_mail');
   now = start;
   requests = [];
   payments = new Map();
@@ -536,4 +538,26 @@ test('surfaces cross-address same-name candidates for operator review', async ()
   const [candidate] = await service.duplicateCandidates();
   assert.deepEqual(new Set(candidate.enrolment_ids), new Set([first.id, second.id]));
   assert.equal((await service.status(second.id)).state, 'open');
+});
+
+test('hosted sandbox capture is private, synthetic, and provides its own fixture PDF and onboarding URL', async () => {
+  const sandbox = { ...settings, captureMail: true, sandboxAccess: 'test-browser-password-32-characters', agreementSha: digest(sandboxPdf) };
+  const simulated = checkoutService({ db, stripe, settings: sandbox, now: () => now,
+    fetchAgreement: async () => new Response(sandboxPdf), sendMail: captureMailer(db) });
+  const qa = handler({ service: simulated, stripe, settings: sandbox, now: () => now });
+  const auth = 'Basic ' + Buffer.from('qa:' + sandbox.sandboxAccess).toString('base64');
+  const pdfUrl = settings.origin + base + '/sandbox/fixture.pdf';
+  assert.equal((await qa(new Request(pdfUrl))).status, 401);
+  const pdf = await qa(new Request(pdfUrl, { headers: { Authorization: auth } }));
+  assert.equal(pdf.headers.get('content-type'), 'application/pdf');
+  assert.equal(digest(Buffer.from(await pdf.arrayBuffer())), sandbox.agreementSha);
+  await assert.rejects(simulated.requestLink('real@example.org', 'intro-full', '192.0.2.20'), { status: 400 });
+  await simulated.requestLink('capture@example.test', 'intro-full', '192.0.2.20');
+  const result = await qa(new Request(settings.origin + base + '/operator', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + settings.operatorToken },
+    body: JSON.stringify({ action: 'sandbox-mail', email: 'capture@example.test' }),
+  }));
+  assert.match((await result.json())[0].message.text, /#[a-f0-9]{64}/);
+  assert.equal((await qa(new Request(settings.origin + base + '/sandbox/onboarding', { headers: { Authorization: auth } }))).status, 200);
+  assert.equal((await handler({ service, stripe, settings, now: () => now })(new Request(pdfUrl))).status, 404);
 });

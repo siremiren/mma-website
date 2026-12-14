@@ -1,5 +1,6 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import { base, day, deadline, declaration, pounds } from './config.mjs';
+import { sandboxPdf } from './sandbox.mjs';
 import { UserError } from './checkout.mjs';
 
 const headers = {
@@ -112,6 +113,22 @@ export function handler({ service, stripe, settings, now = Date.now }) {
     const operator = path === base + '/operator';
     const tokenFromCookie = () => request.headers.get('cookie')?.match(/(?:^|;\s*)__Host-bb-invitation=([a-f0-9]{64})(?:;|$)/)?.[1];
     try {
+      if (settings.captureMail && !operator && path !== base + '/stripe') {
+        const supplied = Buffer.from(request.headers.get('authorization') ?? '');
+        const expected = Buffer.from('Basic ' + Buffer.from('qa:' + settings.sandboxAccess).toString('base64'));
+        if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected)) {
+          return new Response('Private payment sandbox', { status: 401, headers: {
+            ...headers, 'WWW-Authenticate': 'Basic realm="Business Builder sandbox"',
+          } });
+        }
+      }
+      if (!settings.live && settings.captureMail && request.method === 'GET') {
+        if (path === base + '/sandbox/fixture.pdf') return new Response(sandboxPdf, {
+          headers: { ...headers, 'Content-Type': 'application/pdf' },
+        });
+        if (path === base + '/sandbox/onboarding') return page('Synthetic onboarding destination',
+          '<p>Isolated test destination. No training access or payment obligation is created here.</p>');
+      }
       if (path === base + '/stripe' && request.method === 'POST') {
         let event;
         try {
@@ -128,6 +145,7 @@ export function handler({ service, stripe, settings, now = Date.now }) {
         if (input.action === 'invite') return json(await service.invite(input.email, input.route, input.referral), 201);
         if (input.action === 'status') return json(await service.status(input.id));
         if (input.action === 'resolve-unbound') return json(await service.resolveUnbound(input.id));
+        if (input.action === 'sandbox-mail') return json(await service.sandboxMail(input.email));
         if (input.action === 'duplicate-candidates') return json(await service.duplicateCandidates());
         if (input.action === 'payment-exceptions') return json(await service.exceptions());
         if (input.action === 'submit-confirmation') return json(await service.sendConfirmation(input.id));

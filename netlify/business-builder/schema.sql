@@ -61,4 +61,9 @@ CREATE TABLE IF NOT EXISTS bb_rate_limits (
   hits integer NOT NULL,
   expires_at timestamptz NOT NULL
 );
+CREATE TABLE IF NOT EXISTS bb_sandbox_mail (
+  id text PRIMARY KEY,
+  message jsonb NOT NULL,
+  recorded_at timestamptz NOT NULL DEFAULT now()
+);
 COMMIT;
