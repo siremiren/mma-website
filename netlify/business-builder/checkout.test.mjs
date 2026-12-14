@@ -401,6 +401,29 @@ test('has no active configuration by default and rejects a mismatched Stripe key
   assert.equal(cohort, 'business-builder-2027-01');
 });
 
+test('upfront-only mode hides and blocks new instalments while retaining issued checkouts', async () => {
+  const prior = await issued('intro-deposit', 'prior-instalment@example.test');
+  const pending = await invite('intro-deposit', 'pending-instalment@example.test');
+  const upfrontSettings = { ...settings, allowInstalments: false };
+  const upfront = checkoutService({ db, stripe, settings: upfrontSettings, now: () => now,
+    fetchAgreement: async () => new Response(agreementBytes), sendMail: (...args) => deliver(...args) });
+  const portal = handler({ service: upfront, stripe, settings: upfrontSettings, now: () => now });
+  const page = await portal(new Request(settings.origin + base + '/'));
+  const body = await page.text();
+  assert.match(body, /intro-full/);
+  assert.doesNotMatch(body, /intro-deposit/);
+  await assert.rejects(upfront.requestLink('disabled@example.test', 'intro-deposit', '192.0.2.10'), { status: 409 });
+  await assert.rejects(upfront.invite('disabled@example.test', 'intro-deposit'), { status: 409 });
+  await assert.rejects(upfront.begin(pending.token, input), { status: 409 });
+  assert.equal(await upfront.begin(prior.token, {}), prior.session.url);
+  await upfront.record(pay(prior.session));
+  assert.equal((await upfront.status(prior.id)).state, 'paid');
+  const active = await upfront.invite('upfront@example.test', 'intro-full');
+  await upfront.begin(new URL(active.url).hash.slice(1), input);
+  assert.equal(requests.length, 2);
+  assert.match(requests[1].custom_text.submit.message, /Starts 12 January 2027.*Six-week intensive.*12 months.*£997\.00/);
+});
+
 test('verifies payment and confirms by email without an onboarding URL', async () => {
   const fallback = { ...settings, onboarding: null };
   const manual = checkoutService({ db, stripe, settings: fallback, now: () => now,
@@ -486,6 +509,9 @@ test('sends one durable agreement confirmation after verified payment and retrie
   assert.match(message.text, /£997\.00/);
   assert.match(message.text, /£449\.00 due on 30 January 2027/);
   assert.match(message.text, /£449\.00 due on 28 February 2027/);
+  assert.match(message.text, /Payment confirmed: 18 December 2026.*UK date/);
+  assert.match(message.text, /To cancel, email info@mindandmethodacademy.com/);
+  assert.match(message.text, /section 8 and Appendix A/);
   assert.equal((await service.status(row.id)).confirmation_provider_id, 'resend_fixture');
 });
 

@@ -23,6 +23,10 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
   const opens = Date.parse(programme.opensAt);
   const normaliseEmail = email => typeof email === 'string' ? email.trim().toLowerCase() : '';
   const linkFor = token => settings.origin + base + '/#' + token;
+  const routeEnabled = route => Object.hasOwn(routes, route) && (!routes[route].later || settings.allowInstalments !== false);
+  function checkRoute(route) {
+    if (!routeEnabled(route)) throw new UserError(409, 'This payment option is currently unavailable.');
+  }
 
   async function availability(q = db) {
     const { paid, reserved } = await sqlOne(q, `SELECT
@@ -45,6 +49,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
     if (email.length > 254 || !/^[a-z0-9.!#$%&'*+/=?^_{|}~-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+$/.test(email) || !Object.hasOwn(routes, route)) {
       throw new UserError(400, 'Supply a valid email and payment route.');
     }
+    checkRoute(route);
     if (settings.captureMail && !email.endsWith('@example.test')) {
       throw new UserError(400, 'Use a synthetic @example.test address in this test environment.');
     }
@@ -143,7 +148,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       metadata: { integration: 'mma-business-builder', cohort, enrolment_id: row.id, route: row.route,
         agreement_sha256: settings.agreementSha, issuance_deadline: programme.closesAt },
       payment_intent_data: { metadata: { integration: 'mma-business-builder', cohort, enrolment_id: row.id } },
-      custom_text: { submit: { message: breakdown } },
+      custom_text: { submit: { message: `${offer.programmeLabel}. Starts ${day(offer.startsOn)}. Six-week intensive, six months of education and support, and 12 months of access to learning materials. ${breakdown}` } },
       success_url: settings.origin + base + '/return?session_id={CHECKOUT_SESSION_ID}',
       cancel_url: settings.origin + base + '/',
     };
@@ -160,6 +165,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
           typeof input.name !== 'string' || input.name.trim().length < 2 || input.name.trim().length > 150 || /[\u0000-\u001f\u007f]/.test(input.name)) {
         throw new UserError(400, 'Confirm the current agreement and enter your full legal name.');
       }
+      checkRoute(before.route);
       [pdf] = await Promise.all([checkAgreement(), checkPrice(before.route)]);
     }
     const row = await db.transaction(async q => {
@@ -171,6 +177,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       await q.query('SELECT pg_advisory_xact_lock(hashtext($1))', [cohort]);
       const time = now();
       checkWindow(time);
+      checkRoute(current.route);
       const offer = { ...routes[current.route], programmeLabel: programme.label, startsOn: programme.startsOn, onboarding: settings.onboarding };
       const available = await availability(q);
       if (offer.intro ? !available.intro : !available.standard) {
@@ -197,6 +204,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
     }
     const issuanceDeadline = Date.parse(request.metadata.issuance_deadline);
     if (!row.session_id && settings.paused) throw new UserError(503, 'New enrolments are temporarily paused.');
+    if (!row.session_id) checkRoute(row.route);
     if (!row.session_id && now() >= issuanceDeadline) {
       throw new UserError(410, 'New enrolments have closed. No new checkout can be issued.');
     }
@@ -261,7 +269,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       }
       await q.query(`UPDATE bb_enrolments SET state='paid', session_id=$2, payment_intent=$3,
         customer_id=$4, payment_event=$5, paid_at=$6 WHERE id=$1`,
-      [id, session.id, intent.id, session.customer, event.id, new Date(event.created * 1000)]);
+      [id, session.id, intent.id, session.customer, event.id, new Date(intent.latest_charge.created * 1000)]);
       await q.query('INSERT INTO bb_confirmation_queue (enrolment_id,next_at) VALUES ($1,$2) ON CONFLICT DO NOTHING',
         [id, new Date(now())]);
     });
@@ -310,7 +318,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       WHERE e.id=q.enrolment_id AND e.state='paid' AND q.enrolment_id=$1 AND a.enrolment_id=q.enrolment_id AND g.sha256=a.agreement_sha256
       AND q.sent_at IS NULL AND NOT q.review AND q.next_at <= $2
       AND (q.first_attempt_at IS NULL OR q.first_attempt_at > $4)
-      RETURNING a.*, g.pdf`, [id, new Date(time), new Date(time + 5 * 60 * 1000), new Date(time - 23 * hour)]);
+      RETURNING a.*, g.pdf, e.paid_at`, [id, new Date(time), new Date(time + 5 * 60 * 1000), new Date(time - 23 * hour)]);
     if (!row) {
       await db.query(`UPDATE bb_confirmation_queue SET review=true WHERE enrolment_id=$1
         AND sent_at IS NULL AND first_attempt_at <= $2`, [id, new Date(time - 23 * hour)]);
@@ -452,6 +460,6 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       FROM bb_payment_exceptions ORDER BY recorded_at DESC LIMIT 100`)).rows;
   }
 
-  return { programme, availability, invitation, invite, requestLink, begin, record, sweep,
+  return { programme, availability, routeEnabled, invitation, invite, requestLink, begin, record, sweep,
     sendConfirmation, draftInvoice, status, releaseRefund, exceptions, duplicateCandidates, sandboxMail, resolveUnbound, onboardingFor };
 }

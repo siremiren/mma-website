@@ -31,10 +31,12 @@ export function config(env) {
       (live && (origin.hostname !== 'mindandmethodacademy.com' || (onboarding && onboarding.hostname !== 'learn.mindandmethodacademy.com')))) {
     throw new Error('Invalid site, versioned agreement, or onboarding URL');
   }
-  const prices = Object.fromEntries(Object.keys(routes).map(route =>
+  const allowInstalments = !live || env.BB_ALLOW_INSTALMENTS === 'true';
+  const enabledRoutes = Object.keys(routes).filter(route => allowInstalments || !routes[route].later);
+  const prices = Object.fromEntries(enabledRoutes.map(route =>
     [route, env['BB_PRICE_' + route.replace('-', '_').toUpperCase()]]));
   if (!Object.values(prices).every(price => /^price_[a-zA-Z0-9]+$/.test(price ?? '')) ||
-      new Set(Object.values(prices)).size !== 4 || !/^whsec_/.test(env.BB_WEBHOOK_SECRET ?? '') ||
+      new Set(Object.values(prices)).size !== enabledRoutes.length || !/^whsec_/.test(env.BB_WEBHOOK_SECRET ?? '') ||
       !/^[a-f0-9]{64}$/.test(env.BB_AGREEMENT_SHA256 ?? '') ||
       !/^[\w.-]{1,50}$/.test(env.BB_AGREEMENT_VERSION ?? '') || (env.BB_OPERATOR_TOKEN?.length ?? 0) < 32 ||
       !(env.BB_DATABASE_URL ?? '').startsWith('postgres')) {
@@ -64,6 +66,7 @@ export function config(env) {
     programme, captureMail, sandboxAccess, paused: env.BB_PAUSE_ISSUANCE === 'true', resendKey: env.BB_RESEND_KEY, emailFrom: env.BB_EMAIL_FROM,
     testSink,
     live, origin: origin.origin, agreementUrl: agreement.href, agreementVersion: env.BB_AGREEMENT_VERSION,
+    allowInstalments,
     agreementSha: env.BB_AGREEMENT_SHA256, onboarding: onboarding?.href ?? null, prices,
     dbUrl: env.BB_DATABASE_URL, stripeKey: env.BB_STRIPE_KEY,
     webhook: env.BB_WEBHOOK_SECRET, operatorToken: env.BB_OPERATOR_TOKEN,
