@@ -117,6 +117,9 @@ export function offerAt(programme, route, at) {
 }
 export const windowEnd = programme => programme.closesAt ? Date.parse(programme.closesAt) : Infinity;
 export const startDescription = offer => offer.startsOn ? 'Starts ' + day(offer.startsOn) + '.' : 'Your start date is agreed individually.';
+export const deliveryDescription = offer => offer.rolling ?
+  'Six months of individual coaching and support, including six weekly 60-minute one-to-one implementation sessions, recorded training and practical resources.' :
+  'Six-week intensive, six months of education and support, and 12 months of access to learning materials.';
 export const deadline = date => new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London', dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23',
 }).format(new Date(date)) + ' UK time';

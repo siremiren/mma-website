@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { base, day, declaration, enrolmentMonth, january, offerAt, pounds, startDescription, windowEnd } from './config.mjs';
+import { base, day, declaration, deliveryDescription, enrolmentMonth, january, offerAt, pounds, startDescription, windowEnd } from './config.mjs';
 import { confirmationFor } from './mail.mjs';
 
 export class UserError extends Error {
@@ -149,7 +149,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       metadata: { integration: 'mma-business-builder', cohort, enrolment_id: row.id, route: row.route,
         agreement_sha256: settings.agreementSha, issuance_deadline: programme.closesAt ?? new Date(expires * 1000).toISOString() },
       payment_intent_data: { metadata: { integration: 'mma-business-builder', cohort, enrolment_id: row.id } },
-      custom_text: { submit: { message: `${offer.programmeLabel}. ${startDescription(offer)} Six-week intensive, six months of education and support, and 12 months of access to learning materials. ${breakdown}` } },
+      custom_text: { submit: { message: `${offer.programmeLabel}. ${startDescription(offer)} ${deliveryDescription(offer)} ${breakdown}` } },
       success_url: settings.origin + base + '/return?session_id={CHECKOUT_SESSION_ID}',
       cancel_url: settings.origin + base + '/',
     };
@@ -179,7 +179,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       const time = now();
       checkWindow(time);
       checkRoute(current.route);
-      const offer = { ...offerAt(programme, current.route, time), programmeLabel: programme.label, startsOn: programme.startsOn, onboarding: settings.onboarding };
+      const offer = { ...offerAt(programme, current.route, time), programmeLabel: programme.label, startsOn: programme.startsOn, ...(programme.rolling ? { rolling: true } : {}), onboarding: settings.onboarding };
       if (programme.rolling && offer.later) {
         // The reviewed exact dates must be the dates accepted and payable.
         // A normal 60-minute checkout must not cross a UK calendar month.

@@ -14,6 +14,7 @@ export function confirmationFor(row) {
       'Enrolment reference: ' + row.enrolment_id,
       'Payment confirmed: ' + paymentDate + ' (UK date)',
       offer.startsOn ? 'Programme starts: ' + day(offer.startsOn) : 'Your programme start date is agreed individually.',
+      ...(offer.rolling ? ['Six-month individual programme, including six weekly 60-minute one-to-one implementation sessions.'] : []),
       'Total programme fee: ' + pounds(offer.total) + ' GBP',
       'Initial payment received: ' + pounds(offer.today) + ' GBP',
       ...schedule,

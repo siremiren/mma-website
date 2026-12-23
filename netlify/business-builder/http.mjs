@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { base, day, deadline, declaration, enrolmentMonth, offerAt, pounds, startDescription, windowEnd } from './config.mjs';
+import { base, day, deadline, declaration, deliveryDescription, enrolmentMonth, offerAt, pounds, startDescription, windowEnd } from './config.mjs';
 import { sandboxPdf } from './sandbox.mjs';
 import { UserError } from './checkout.mjs';
 import { enrolmentStyle } from './enrolment-style.mjs';
@@ -117,7 +117,7 @@ function agreementForm(settings, service, row, token, now) {
   const offer = offerAt(programme, row.route, reviewTime);
   const schedule = offer.dueDates.map(due => `<li>${pounds(offer.later)} on ${escape(day(due))}</li>`).join('');
   return page('Review your agreement', `<section class="review-summary"><h2>${escape(offer.label)}</h2>
-    <p>${escape(startDescription(programme))} Six-week intensive, six months of education and support, and 12 months of access to learning materials.</p>
+    <p>${escape(startDescription(programme))} ${escape(deliveryDescription(programme))}</p>
     <p>Total programme fee <strong>${pounds(offer.total)}</strong>.</p>
     <ul><li>${pounds(offer.today)} today</li>${schedule}</ul></section>
     <p class="hint">Enrolment email: <strong>${escape(row.email)}</strong></p>

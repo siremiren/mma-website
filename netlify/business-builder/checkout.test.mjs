@@ -610,10 +610,14 @@ test('hosted sandbox capture is private, synthetic, and provides its own fixture
   assert.equal((await handler({ service, stripe, settings, now: () => now })(new Request(pdfUrl))).status, 404);
 });
 
-const rollingSettings = { ...settings, programme: rolling, prices: { 'standard-full': 'price_rollingfull', 'standard-first': 'price_rollingdeposit' } };
+const rollingAgreementBytes = await readFile(new URL('../../business-builder/terms/business-builder-participant-agreement-v1.2.pdf', import.meta.url));
+const rollingSettings = { ...settings, programme: rolling,
+  agreementUrl: 'https://mma.test/business-builder/terms/business-builder-participant-agreement-v1.2.pdf',
+  agreementVersion: '1.2', agreementSha: digest(rollingAgreementBytes), prices: { 'standard-full': 'price_rollingfull', 'standard-first': 'price_rollingdeposit' } };
+const rollingInput = { ...input, version: rollingSettings.agreementVersion, sha: rollingSettings.agreementSha };
 function rollingService() {
   return checkoutService({ db, stripe, settings: rollingSettings, now: () => now,
-    fetchAgreement: async () => new Response(agreementBytes), sendMail: (...args) => deliver(...args) });
+    fetchAgreement: async () => new Response(rollingAgreementBytes), sendMail: (...args) => deliver(...args) });
 }
 
 test('rolling dates use UK calendar month ends across years, leap years and British Summer Time', () => {
@@ -644,17 +648,28 @@ test('rolling landing, reviewed agreement, Stripe amount, accepted offer, confir
     const review = await post({ action: 'review', token });
     const reviewText = await review.text();
     assert.match(reviewText, /Total programme fee <strong>£1,596\.00/);
-    const payment = await post({ action: 'accept', token, name: input.name, agreed: 'yes', version: input.version,
-      sha: input.sha, enrolmentMonth: '2026-12' });
+    assert.match(reviewText, /six weekly 60-minute one-to-one/);
+    assert.match(reviewText, /Your start date is agreed individually/);
+    assert.match(reviewText, /version 1\.2/);
+    assert.doesNotMatch(reviewText, /12 months of access|90-minute|January cohort|12 January 2027/);
+    const payment = await post({ action: 'accept', token, name: rollingInput.name, agreed: 'yes', version: rollingInput.version,
+      sha: rollingInput.sha, enrolmentMonth: '2026-12' });
     assert.equal(payment.status, 303);
     const record = await changed.status(invited.id);
     assert.equal(record.offer.total, 159600);
+    assert.equal(record.agreement_version, '1.2');
+    assert.equal(record.agreement_sha256, rollingSettings.agreementSha);
+    assert.match(requests.at(-1).custom_text.submit.message, /60-minute one-to-one/);
+    assert.doesNotMatch(requests.at(-1).custom_text.submit.message, /12 months of access|90-minute/);
     assert.equal(record.offer.today, initial);
     const session = await stripe.checkout.sessions.retrieve(record.session_id);
     assert.equal(session.amount_total, initial);
     await changed.record(pay(session));
     await changed.sendConfirmation(invited.id);
     assert.match(mail.at(-1).message.text, /Total programme fee: £1,596\.00/);
+    assert.match(mail.at(-1).message.text, /60-minute one-to-one/);
+    assert.match(mail.at(-1).message.text, /version 1\.2/);
+    assert.deepEqual(Buffer.from(mail.at(-1).message.attachments[0].content,'base64'), rollingAgreementBytes);
     if (route === 'standard-first') {
       assert.deepEqual(record.offer.dueDates, ['2027-01-31','2027-02-28','2027-03-31']);
       assert.match(mail.at(-1).message.text, /£499\.00 due on 31 March 2027/);
@@ -673,13 +688,13 @@ test('new January enrolments receive February to April dates and stale monthly r
   const changed = rollingService();
   const invite = await changed.invite('jan@example.test', 'standard-first');
   const token = new URL(invite.url).hash.slice(1);
-  await assert.rejects(changed.begin(token, { ...input, enrolmentMonth: '2026-12' }), { status: 409 });
-  await changed.begin(token, { ...input, enrolmentMonth: '2027-01' });
+  await assert.rejects(changed.begin(token, { ...rollingInput, enrolmentMonth: '2026-12' }), { status: 409 });
+  await changed.begin(token, { ...rollingInput, enrolmentMonth: '2027-01' });
   assert.deepEqual((await changed.status(invite.id)).offer.dueDates, ['2027-02-28','2027-03-31','2027-04-30']);
   now = Date.parse('2027-01-31T23:05:00Z');
   const boundary = await changed.invite('boundary@example.test', 'standard-first');
   const boundaryToken = new URL(boundary.url).hash.slice(1);
-  await assert.rejects(changed.begin(boundaryToken, { ...input, enrolmentMonth: '2027-01' }), {status:409});
+  await assert.rejects(changed.begin(boundaryToken, { ...rollingInput, enrolmentMonth: '2027-01' }), {status:409});
   assert.equal((await changed.status(boundary.id)).state, 'invited');
 });
 
@@ -693,4 +708,23 @@ test('old accepted enrolments keep their original amount and invoice after enabl
   assert.deepEqual((await changed.draftInvoice(old.id)).dueDates, ['2027-01-30','2027-02-28']);
   await changed.sendConfirmation(old.id);
   assert.match(mail.at(-1).message.text, /£449\.00 due on 30 January 2027/);
+});
+
+test('rolling public enrolment is available after the former deadline and start date, with the new individual agreement', async () => {
+  now = Date.parse('2027-04-15T12:00:00Z');
+  const changed = rollingService();
+  const portal = handler({ service: changed, stripe, settings: rollingSettings, now: () => now });
+  const form = await portal(new Request(settings.origin + base + '/'));
+  assert.equal(form.status, 200);
+  const html = await form.text();
+  assert.match(html, /31 May 2027/);
+  assert.match(html, /30 June 2027/);
+  assert.match(html, /31 July 2027/);
+  assert.doesNotMatch(html, /January 2027|Enrolment closes|Introductory/);
+  await changed.requestLink('new-april@example.test', 'standard-first', '192.0.2.1');
+  const token = mail.at(-1).message.text.match(/#([a-f0-9]{64})/)[1];
+  await assert.rejects(changed.begin(token, { ...input, enrolmentMonth: '2027-04' }), {status:400});
+  const url = await changed.begin(token, { ...rollingInput, enrolmentMonth: '2027-04' });
+  assert.match(url, /checkout.stripe.com/);
+  assert.deepEqual(requests.at(-1).line_items, [{ price: 'price_rollingdeposit', quantity: 1 }]);
 });
