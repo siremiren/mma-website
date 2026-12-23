@@ -1,5 +1,17 @@
 # Business Builder payment and enrolment operations
 
+## Proposed 23 December 2026 pricing release (not yet activated)
+
+The new standalone offer is opt-in through `BB_OFFER_VERSION=2026-12-23`. The old January configuration (including its Price IDs and immutable accepted schedules) remains the default unless this switch is explicitly set. **Do not activate the new offer before owner approval and hosted QA.** The draft pricing-only v1.2 PDF changes the fee, not the historical group-delivery commitments. The programme owner must approve an agreement consistent with the actual revised delivery before selling that delivery.
+
+- Full payment: 159600 pence (GBP £1,596). Deposit: 9900 pence (GBP £99), followed by three £499 instalments; remaining balance 149700 pence. There is no introductory tier or fixed enrolment deadline for the rolling option. Schedule the programme start individually and communicate it before acceptance.
+- The server derives exact due dates from the UK calendar month and stores them in the accepted offer. Example: December 2026 enrolment → 31 January, 28 February and 31 March 2027; January 2027 enrolment → 28 February, 31 March and 30 April 2027. During the final hour of a UK month, new instalment Checkout issuance waits until the next month to prevent a 60-minute session from spanning two different enrolment months. Private rolling invitations expire after 24 hours; public expiry remains 30 minutes.
+- `BB_PRICE_ROLLING_FULL` and `BB_PRICE_ROLLING_DEPOSIT` must be distinct new fixed, one-time GBP Stripe Price IDs with amounts 159600 and 9900 respectively. Use matching test IDs in the isolated QA context; retain old IDs, products, checkouts and customer records. Do not modify old Stripe prices. Keep `BB_ALLOW_INSTALMENTS` under the existing release control.
+- `BB_AGREEMENT_VERSION=1.2`, `BB_AGREEMENT_URL=https://mindandmethodacademy.com/business-builder/terms/business-builder-participant-agreement-v1.2.pdf` and `BB_AGREEMENT_SHA256=eadeabf65d26e6dd389a2d330262de57fa288c85f55555414a2ab9988c3705c0` identify the price-only draft. Replace these with the exact final approved version, URL and digest if the review changes the agreement. The test environment uses the isolated test agreement as before.
+- The balance operator action now derives the outstanding amount from the immutable accepted offer, not a fixed count of two instalments. For new enrolments, apply three £499 payments with the three accepted dates via Stripe's existing manual invoice workflow and review the invoice before issuing. Existing accepted two-payment schedules are unchanged.
+- Before activation: verify the final approved agreement, test both options in isolated Stripe test mode and both review/confirmation schedules, verify old paid and outstanding enrolments still reconcile, and coordinate the production configuration and merge only with owner authorisation. No live charges are needed. Do not publish a live config with the new programme flag and old agreement or old Price IDs.
+
+
 Draft PR #30 supplies the Netlify functions and PostgreSQL schema. The payment feature is off with BB_MODE unset. Legal PR #29 is the separate source of the approved participant agreement. Systeme.io is the onboarding destination. Stripe is the sole payment and invoice platform.
 
 ## Customer flow and January payment schedule

@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { base, day, declaration, january, pounds } from './config.mjs';
+import { base, day, declaration, enrolmentMonth, january, offerAt, pounds, startDescription, windowEnd } from './config.mjs';
 import { confirmationFor } from './mail.mjs';
 
 export class UserError extends Error {
@@ -19,7 +19,7 @@ const liveCheckout = row => ['creating', 'open'].includes(row.state);
 export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgreement = fetch, sendMail }) {
   const programme = settings.programme ?? january;
   const { routes, id: cohort, introLimit } = programme;
-  const closes = Date.parse(programme.closesAt);
+  const closes = windowEnd(programme);
   const opens = Date.parse(programme.opensAt);
   const normaliseEmail = email => typeof email === 'string' ? email.trim().toLowerCase() : '';
   const linkFor = token => settings.origin + base + '/#' + token;
@@ -29,6 +29,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
   }
 
   async function availability(q = db) {
+    if (programme.rolling) return { intro: false, standard: true, temporary: false };
     const { paid, reserved } = await sqlOne(q, `SELECT
       count(*) FILTER (WHERE state='paid') AS paid,
       count(*) FILTER (WHERE state IN ('creating','open','paid','review')) AS reserved
@@ -74,7 +75,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       }
       await q.query(`UPDATE bb_enrolments SET state='expired' WHERE cohort=$1 AND email=$2
         AND state='invited' AND invite_expires_at <= $3`, [cohort, email, new Date(time)]);
-      const accessExpiry = new Date(source === 'public' ? Math.min(closes, time + 30 * 60 * 1000) : closes);
+      const accessExpiry = new Date(Math.min(closes, time + (source === 'public' ? 30 * 60 * 1000 : programme.rolling ? 24 * hour : Infinity)));
       return sqlOne(q, `INSERT INTO bb_enrolments (id,token_hash,email,cohort,source,invite_expires_at,route,referral_code)
         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT DO NOTHING RETURNING id`,
       [id, digest(token), email, cohort, source, accessExpiry, route, referral || null]);
@@ -146,9 +147,9 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       line_items: [{ price: settings.prices[row.route], quantity: 1 }], expires_at: expires,
       client_reference_id: row.id,
       metadata: { integration: 'mma-business-builder', cohort, enrolment_id: row.id, route: row.route,
-        agreement_sha256: settings.agreementSha, issuance_deadline: programme.closesAt },
+        agreement_sha256: settings.agreementSha, issuance_deadline: programme.closesAt ?? new Date(expires * 1000).toISOString() },
       payment_intent_data: { metadata: { integration: 'mma-business-builder', cohort, enrolment_id: row.id } },
-      custom_text: { submit: { message: `${offer.programmeLabel}. Starts ${day(offer.startsOn)}. Six-week intensive, six months of education and support, and 12 months of access to learning materials. ${breakdown}` } },
+      custom_text: { submit: { message: `${offer.programmeLabel}. ${startDescription(offer)} Six-week intensive, six months of education and support, and 12 months of access to learning materials. ${breakdown}` } },
       success_url: settings.origin + base + '/return?session_id={CHECKOUT_SESSION_ID}',
       cancel_url: settings.origin + base + '/',
     };
@@ -178,7 +179,13 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       const time = now();
       checkWindow(time);
       checkRoute(current.route);
-      const offer = { ...routes[current.route], programmeLabel: programme.label, startsOn: programme.startsOn, onboarding: settings.onboarding };
+      const offer = { ...offerAt(programme, current.route, time), programmeLabel: programme.label, startsOn: programme.startsOn, onboarding: settings.onboarding };
+      if (programme.rolling && offer.later) {
+        // The reviewed exact dates must be the dates accepted and payable.
+        // A normal 60-minute checkout must not cross a UK calendar month.
+        if (input.enrolmentMonth !== enrolmentMonth(time)) throw new UserError(409, 'The payment dates have changed. Return to the agreement and review the new schedule.');
+        if (enrolmentMonth(time + hour) !== enrolmentMonth(time)) throw new UserError(409, 'The month is about to end. Please reopen your agreement after midnight UK time to confirm the new payment dates.');
+      }
       const available = await availability(q);
       if (offer.intro ? !available.intro : !available.standard) {
         throw new UserError(409, offer.intro ?
@@ -204,7 +211,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
     }
     const issuanceDeadline = Date.parse(request.metadata.issuance_deadline);
     if (!row.session_id && settings.paused) throw new UserError(503, 'New enrolments are temporarily paused.');
-    if (!row.session_id) checkRoute(row.route);
+    if (!row.session_id && row.cohort === cohort) checkRoute(row.route);
     if (!row.session_id && now() >= issuanceDeadline) {
       throw new UserError(410, 'New enrolments have closed. No new checkout can be issued.');
     }
@@ -341,7 +348,7 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
       AND customer_id IS NOT NULL AND route IN ('intro-deposit', 'standard-first') RETURNING *`, [id, new Date(now())]);
     if (!row) throw new UserError(409, 'A verified instalment payment is required.');
     const { offer } = await sqlOne(db, 'SELECT offer FROM bb_acceptances WHERE enrolment_id=$1', [id]);
-    if (row.invoice_item_id) return { invoice: row.invoice_id, amount: offer.later * 2, dueDates: offer.dueDates };
+    if (row.invoice_item_id) return { invoice: row.invoice_id, amount: offer.total - offer.today, dueDates: offer.dueDates };
     if (now() - +new Date(row.invoice_started_at) >= 23 * hour) {
       throw new UserError(409, 'Check Stripe for an existing draft before retrying.');
     }
@@ -360,11 +367,11 @@ export function checkoutService({ db, stripe, settings, now = Date.now, fetchAgr
     }
     await db.query('UPDATE bb_enrolments SET invoice_id=$2 WHERE id=$1', [id, invoice.id]);
     const item = await stripe.invoiceItems.create({
-      customer: row.customer_id, invoice: invoice.id, currency: 'gbp', amount: offer.later * 2,
+      customer: row.customer_id, invoice: invoice.id, currency: 'gbp', amount: offer.total - offer.today,
       description: offer.programmeLabel + ' remaining balance',
     }, { idempotencyKey: 'bb-invoice-item-' + id });
     await db.query('UPDATE bb_enrolments SET invoice_item_id=$2 WHERE id=$1', [id, item.id]);
-    return { invoice: invoice.id, amount: offer.later * 2, dueDates: offer.dueDates };
+    return { invoice: invoice.id, amount: offer.total - offer.today, dueDates: offer.dueDates };
   }
 
   async function status(id) {

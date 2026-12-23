@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { base, day, deadline, declaration, pounds } from './config.mjs';
+import { base, day, deadline, declaration, enrolmentMonth, offerAt, pounds, startDescription, windowEnd } from './config.mjs';
 import { sandboxPdf } from './sandbox.mjs';
 import { UserError } from './checkout.mjs';
 import { enrolmentStyle } from './enrolment-style.mjs';
@@ -56,7 +56,7 @@ function paymentCard(route, offer, checked) {
 async function landing(service, now, token, paused, referral) {
   const programme = service.programme;
   const opens = Date.parse(programme.opensAt);
-  const closes = Date.parse(programme.closesAt);
+  const closes = windowEnd(programme);
   const open = !paused && now() >= opens && now() < closes;
   let resume = '';
   if (token) {
@@ -77,7 +77,7 @@ async function landing(service, now, token, paused, referral) {
   const publicForm = options.length ? `<p class="intro">We’ll email you a link to review the agreement and continue to Stripe.</p>
     <form class="form" action="${base}/" method="post">${field('action', 'request-link')}${field('referral', referral)}
       <fieldset><legend>Choose a payment option</legend><div class="options">${options.map(([route, offer], index) =>
-        paymentCard(route, offer, index === 0)).join('')}</div></fieldset>
+        paymentCard(route, offerAt(programme, route, now()), index === 0)).join('')}</div></fieldset>
       <label class="field"><span>Email address</span><input name="email" type="email" autocomplete="email" required maxlength="254"></label>
       <div><button type="submit">Email my enrolment link</button>${stripeNote}</div>
     </form>` : '';
@@ -97,7 +97,7 @@ async function landing(service, now, token, paused, referral) {
   const description = paused ? '<p>New enrolments are temporarily paused. Existing Stripe checkouts remain payable until they expire.</p>' : now() >= closes ?
     '<p>New enrolments have closed. If you already have a Stripe checkout, you can pay until that checkout expires.</p>' :
     (now() < opens ? `<p>Enrolment opens ${escape(deadline(opens))}.</p>` :
-      `<p class="deadline"><strong>Enrolment closes ${escape(deadline(closes))}.</strong> Issued Stripe checkouts remain payable for up to 60 minutes.</p>`);
+      (programme.rolling ? '<p>Issued Stripe checkouts remain payable for up to 60 minutes.</p>' : `<p class="deadline"><strong>Enrolment closes ${escape(deadline(closes))}.</strong> Issued Stripe checkouts remain payable for up to 60 minutes.</p>`));
   return page('Business Builder enrolment', (options.length ? notice + resume + publicForm + description : description + notice + resume) + invitationForm,
     { status: now() >= closes && !resume ? 410 : 200, nonce, cohort: cohortLabel(programme) });
 }
@@ -109,20 +109,21 @@ function agreementForm(settings, service, row, token, now) {
       ${field('action', 'accept')}${field('token', token)}<button type="submit">Continue to Stripe</button>${stripeNote}</form>`,
       { stage: 3, cohort: cohortLabel(programme) });
   }
-  if (row.state !== 'invited' || row.cohort !== programme.id || !service.routeEnabled(row.route) || now() >= Date.parse(programme.closesAt)) {
+  if (row.state !== 'invited' || row.cohort !== programme.id || !service.routeEnabled(row.route) || now() >= windowEnd(programme)) {
     return page('Invitation unavailable', '<p>Contact Mind and Method Academy about this enrolment.</p>',
       { status: 409, stage: 2, cohort: cohortLabel(programme) });
   }
-  const offer = programme.routes[row.route];
+  const reviewTime = now();
+  const offer = offerAt(programme, row.route, reviewTime);
   const schedule = offer.dueDates.map(due => `<li>${pounds(offer.later)} on ${escape(day(due))}</li>`).join('');
   return page('Review your agreement', `<section class="review-summary"><h2>${escape(offer.label)}</h2>
-    <p>Starts ${escape(day(programme.startsOn))}. Six-week intensive, six months of education and support, and 12 months of access to learning materials.</p>
+    <p>${escape(startDescription(programme))} Six-week intensive, six months of education and support, and 12 months of access to learning materials.</p>
     <p>Total programme fee <strong>${pounds(offer.total)}</strong>.</p>
     <ul><li>${pounds(offer.today)} today</li>${schedule}</ul></section>
     <p class="hint">Enrolment email: <strong>${escape(row.email)}</strong></p>
     <p><a class="legal-link" href="${escape(settings.agreementUrl)}" target="_blank" rel="noopener">Read and save the Participant Agreement, version ${escape(settings.agreementVersion)} (PDF)</a></p>
     <form class="form" action="${base}/" method="post">${field('action', 'accept')}${field('token', token)}
-      ${field('version', settings.agreementVersion)}${field('sha', settings.agreementSha)}
+      ${field('version', settings.agreementVersion)}${field('sha', settings.agreementSha)}${programme.rolling && offer.later ? field('enrolmentMonth', enrolmentMonth(reviewTime)) : ''}
       <label class="field"><span>Full legal name</span><input name="name" autocomplete="name" required minlength="2" maxlength="150"></label>
       <label class="checkbox-field"><input type="checkbox" name="agreed" value="yes" required> ${escape(declaration)}</label>
       <div><button type="submit">Continue to Stripe to pay ${pounds(offer.today)}</button>${stripeNote}</div>
@@ -227,7 +228,7 @@ export function handler({ service, stripe, settings, now = Date.now }) {
         if (form.get('action') === 'review') return agreementForm(settings, service, await service.invitation(token), token, now);
         if (form.get('action') !== 'accept') return unavailable();
         const checkout = await service.begin(token, {
-          name: form.get('name'), agreed: form.get('agreed') === 'yes', version: form.get('version'), sha: form.get('sha'),
+          name: form.get('name'), agreed: form.get('agreed') === 'yes', version: form.get('version'), sha: form.get('sha'), enrolmentMonth: form.get('enrolmentMonth'),
         });
         return redirect(checkout, token);
       }

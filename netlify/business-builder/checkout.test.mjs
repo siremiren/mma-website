@@ -6,7 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 import pg from 'pg';
 import Stripe from 'stripe';
 import { checkoutService, digest } from './checkout.mjs';
-import { base, closeAt, cohort, config, january, routes } from './config.mjs';
+import { base, closeAt, cohort, config, enrolmentMonth, january, monthEndSchedule, offerAt, rolling, routes } from './config.mjs';
 import { handler } from './http.mjs';
 import { captureMailer, sandboxPdf } from './sandbox.mjs';
 
@@ -90,7 +90,7 @@ beforeEach(async () => {
         const session = {
           id, url: 'https://checkout.stripe.com/' + id, metadata: params.metadata, mode: 'payment',
           created: Math.floor(now / 1000), expires_at: params.expires_at, livemode: false, status: 'open', payment_status: 'unpaid',
-          currency: 'gbp', amount_total: routes[route].today, client_reference_id: params.client_reference_id,
+          currency: 'gbp', amount_total: (params.metadata.cohort === rolling.id ? rolling.routes : routes)[route].today, client_reference_id: params.client_reference_id,
           customer_details: { email: params.customer_email },
         };
         issued.set(idempotencyKey, id);
@@ -107,7 +107,8 @@ beforeEach(async () => {
     } },
     prices: { async retrieve(price) {
       const route = Object.keys(settings.prices).find(key => settings.prices[key] === price);
-      return { active: true, livemode: false, currency: 'gbp', type: 'one_time', unit_amount: routes[route].today };
+      const amount = price === 'price_rollingfull' ? 159600 : price === 'price_rollingdeposit' ? 9900 : routes[route].today;
+      return { active: true, livemode: false, currency: 'gbp', type: 'one_time', unit_amount: amount };
     } },
     paymentIntents: { async retrieve(id) { return payments.get(id); } },
     invoices: {
@@ -607,4 +608,89 @@ test('hosted sandbox capture is private, synthetic, and provides its own fixture
   assert.match((await result.json())[0].message.text, /#[a-f0-9]{64}/);
   assert.equal((await qa(new Request(settings.origin + base + '/sandbox/onboarding', { headers: { Authorization: auth } }))).status, 200);
   assert.equal((await handler({ service, stripe, settings, now: () => now })(new Request(pdfUrl))).status, 404);
+});
+
+const rollingSettings = { ...settings, programme: rolling, prices: { 'standard-full': 'price_rollingfull', 'standard-first': 'price_rollingdeposit' } };
+function rollingService() {
+  return checkoutService({ db, stripe, settings: rollingSettings, now: () => now,
+    fetchAgreement: async () => new Response(agreementBytes), sendMail: (...args) => deliver(...args) });
+}
+
+test('rolling dates use UK calendar month ends across years, leap years and British Summer Time', () => {
+  for (const [date, expected] of [
+    ['2026-12-24T12:00:00Z', ['2027-01-31', '2027-02-28', '2027-03-31']],
+    ['2027-01-12T12:00:00Z', ['2027-02-28', '2027-03-31', '2027-04-30']],
+    ['2028-01-31T12:00:00Z', ['2028-02-29', '2028-03-31', '2028-04-30']],
+    ['2027-06-30T23:30:00Z', ['2027-08-31', '2027-09-30', '2027-10-31']],
+  ]) assert.deepEqual(monthEndSchedule(Date.parse(date)), expected);
+  assert.deepEqual(offerAt(rolling, 'standard-full', Date.parse('2027-01-12')).dueDates, []);
+  assert.equal(enrolmentMonth(Date.parse('2027-06-30T23:30:00Z')), '2027-07');
+});
+
+test('rolling landing, reviewed agreement, Stripe amount, accepted offer, confirmation and draft invoice agree', async () => {
+  now = Date.parse('2026-12-24T12:00:00Z');
+  const changed = rollingService();
+  const portal = handler({ service: changed, stripe, settings: rollingSettings, now: () => now });
+  const post = data => portal(new Request(settings.origin + base + '/', { method: 'POST',
+    headers: { Origin: settings.origin }, body: new URLSearchParams(data) }), { ip: '192.0.2.1' });
+  const html = await (await portal(new Request(settings.origin + base + '/'))).text();
+  assert.match(html, /£1,596\.00/);
+  assert.match(html, /£99\.00/);
+  for (const date of ['31 January 2027','28 February 2027','31 March 2027']) assert.match(html, new RegExp(date));
+  assert.doesNotMatch(html, /£997|£449|Enrolment closes|Introductory/);
+  for (const [route, initial] of [['standard-first', 9900], ['standard-full', 159600]]) {
+    const invited = await changed.invite(route + '@example.test', route);
+    const token = new URL(invited.url).hash.slice(1);
+    const review = await post({ action: 'review', token });
+    const reviewText = await review.text();
+    assert.match(reviewText, /Total programme fee <strong>£1,596\.00/);
+    const payment = await post({ action: 'accept', token, name: input.name, agreed: 'yes', version: input.version,
+      sha: input.sha, enrolmentMonth: '2026-12' });
+    assert.equal(payment.status, 303);
+    const record = await changed.status(invited.id);
+    assert.equal(record.offer.total, 159600);
+    assert.equal(record.offer.today, initial);
+    const session = await stripe.checkout.sessions.retrieve(record.session_id);
+    assert.equal(session.amount_total, initial);
+    await changed.record(pay(session));
+    await changed.sendConfirmation(invited.id);
+    assert.match(mail.at(-1).message.text, /Total programme fee: £1,596\.00/);
+    if (route === 'standard-first') {
+      assert.deepEqual(record.offer.dueDates, ['2027-01-31','2027-02-28','2027-03-31']);
+      assert.match(mail.at(-1).message.text, /£499\.00 due on 31 March 2027/);
+      const draft = await changed.draftInvoice(invited.id);
+      assert.equal(draft.amount, 149700);
+      assert.deepEqual(draft.dueDates, record.offer.dueDates);
+      assert.equal((await changed.draftInvoice(invited.id)).amount, 149700);
+    } else {
+      await assert.rejects(changed.draftInvoice(invited.id), {status: 409});
+    }
+  }
+});
+
+test('new January enrolments receive February to April dates and stale monthly reviews cannot silently change dates', async () => {
+  now = Date.parse('2027-01-12T12:00:00Z');
+  const changed = rollingService();
+  const invite = await changed.invite('jan@example.test', 'standard-first');
+  const token = new URL(invite.url).hash.slice(1);
+  await assert.rejects(changed.begin(token, { ...input, enrolmentMonth: '2026-12' }), { status: 409 });
+  await changed.begin(token, { ...input, enrolmentMonth: '2027-01' });
+  assert.deepEqual((await changed.status(invite.id)).offer.dueDates, ['2027-02-28','2027-03-31','2027-04-30']);
+  now = Date.parse('2027-01-31T23:05:00Z');
+  const boundary = await changed.invite('boundary@example.test', 'standard-first');
+  const boundaryToken = new URL(boundary.url).hash.slice(1);
+  await assert.rejects(changed.begin(boundaryToken, { ...input, enrolmentMonth: '2027-01' }), {status:409});
+  assert.equal((await changed.status(boundary.id)).state, 'invited');
+});
+
+test('old accepted enrolments keep their original amount and invoice after enabling rolling pricing', async () => {
+  const old = await issued('intro-deposit', 'historical@example.test');
+  // Let the old checkout complete while the new offer is configured.
+  const changed = rollingService();
+  await changed.record(pay(old.session));
+  assert.equal((await changed.status(old.id)).offer.total, 99700);
+  assert.equal((await changed.draftInvoice(old.id)).amount, 89800);
+  assert.deepEqual((await changed.draftInvoice(old.id)).dueDates, ['2027-01-30','2027-02-28']);
+  await changed.sendConfirmation(old.id);
+  assert.match(mail.at(-1).message.text, /£449\.00 due on 30 January 2027/);
 });

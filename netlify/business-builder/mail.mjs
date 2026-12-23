@@ -13,7 +13,7 @@ export function confirmationFor(row) {
       'Mind and Method Academy Ltd confirms your enrolment in ' + offer.programmeLabel + '.',
       'Enrolment reference: ' + row.enrolment_id,
       'Payment confirmed: ' + paymentDate + ' (UK date)',
-      'Programme starts: ' + day(offer.startsOn),
+      offer.startsOn ? 'Programme starts: ' + day(offer.startsOn) : 'Your programme start date is agreed individually.',
       'Total programme fee: ' + pounds(offer.total) + ' GBP',
       'Initial payment received: ' + pounds(offer.today) + ' GBP',
       ...schedule,

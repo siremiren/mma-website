@@ -31,10 +31,17 @@ export function config(env) {
       (live && (origin.hostname !== 'mindandmethodacademy.com' || (onboarding && onboarding.hostname !== 'learn.mindandmethodacademy.com')))) {
     throw new Error('Invalid site, versioned agreement, or onboarding URL');
   }
+  const rollingOffer = env.BB_OFFER_VERSION === '2026-12-23';
+  if (env.BB_OFFER_VERSION && !rollingOffer) throw new Error('Unknown Business Builder offer version');
+  if (rollingOffer && live && (env.BB_AGREEMENT_VERSION !== '1.2' ||
+      agreement.pathname !== '/business-builder/terms/business-builder-participant-agreement-v1.2.pdf')) {
+    throw new Error('The revised programme requires its approved versioned agreement');
+  }
+  const programme = rollingOffer ? rolling : cohortConfiguration(env.BB_COHORT_CONFIG);
   const allowInstalments = !live || env.BB_ALLOW_INSTALMENTS === 'true';
-  const enabledRoutes = Object.keys(routes).filter(route => allowInstalments || !routes[route].later);
+  const enabledRoutes = Object.keys(programme.routes).filter(route => allowInstalments || !programme.routes[route].later);
   const prices = Object.fromEntries(enabledRoutes.map(route =>
-    [route, env['BB_PRICE_' + route.replace('-', '_').toUpperCase()]]));
+    [route, env[rollingOffer ? rollingPriceVariables[route] : 'BB_PRICE_' + route.replace('-', '_').toUpperCase()]]));
   if (!Object.values(prices).every(price => /^price_[a-zA-Z0-9]+$/.test(price ?? '')) ||
       new Set(Object.values(prices)).size !== enabledRoutes.length || !/^whsec_/.test(env.BB_WEBHOOK_SECRET ?? '') ||
       !/^[a-f0-9]{64}$/.test(env.BB_AGREEMENT_SHA256 ?? '') ||
@@ -47,7 +54,6 @@ export function config(env) {
       (live && database.searchParams.get('sslmode') !== 'verify-full')) {
     throw new Error('Configure a verified TLS connection for production PostgreSQL');
   }
-  const programme = cohortConfiguration(env.BB_COHORT_CONFIG);
   const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
   const captureMail = env.BB_MAIL_MODE === 'sandbox-capture';
   const sandboxAccess = live ? null : env.BB_SANDBOX_ACCESS_TOKEN;
@@ -78,6 +84,39 @@ export const january = {
   opensAt: '2026-12-14T00:00:00Z', closesAt: '2026-12-28T23:59:00Z',
   introLimit, routes,
 };
+// A distinct offer and Price configuration prevents the new fee from changing
+// historical January-cohort acceptances, Stripe Sessions or invoice balances.
+export const rolling = {
+  id: 'business-builder-rolling-2026-12-23', label: 'Business Builder — The Mini MBA for Entrepreneurs',
+  startsOn: null, opensAt: '2026-12-23T00:00:00Z', closesAt: null,
+  introLimit: 0, rolling: true, routes: {
+    'standard-full': { label: 'Full payment', today: 159600, total: 159600, later: 0, intro: false, dueDates: [] },
+    'standard-first': { label: 'Deposit and instalments', today: 9900, total: 159600, later: 49900, intro: false, dueDates: [] },
+  },
+};
+const rollingPriceVariables = {
+  'standard-full': 'BB_PRICE_ROLLING_FULL',
+  'standard-first': 'BB_PRICE_ROLLING_DEPOSIT',
+};
+const londonMonth = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Europe/London', year: 'numeric', month: '2-digit',
+});
+export function enrolmentMonth(at) {
+  const parts = Object.fromEntries(londonMonth.formatToParts(new Date(at)).map(({ type, value }) => [type, value]));
+  return parts.year + '-' + parts.month;
+}
+export function monthEndSchedule(at) {
+  const [year, month] = enrolmentMonth(at).split('-').map(Number);
+  return [1, 2, 3].map(offset =>
+    new Date(Date.UTC(year, month + offset, 0)).toISOString().slice(0, 10));
+}
+export function offerAt(programme, route, at) {
+  const offer = programme.routes[route];
+  if (!offer) return null;
+  return { ...offer, dueDates: programme.rolling && offer.later ? monthEndSchedule(at) : [...offer.dueDates] };
+}
+export const windowEnd = programme => programme.closesAt ? Date.parse(programme.closesAt) : Infinity;
+export const startDescription = offer => offer.startsOn ? 'Starts ' + day(offer.startsOn) + '.' : 'Your start date is agreed individually.';
 export const deadline = date => new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Europe/London', dateStyle: 'long', timeStyle: 'short', hourCycle: 'h23',
 }).format(new Date(date)) + ' UK time';
