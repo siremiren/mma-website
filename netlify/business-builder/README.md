@@ -1,8 +1,20 @@
 # Business Builder payment and enrolment operations
 
+## 23 December 2026 price and individual-delivery release (not yet activated)
+
+The new standalone offer is opt-in through `BB_OFFER_VERSION=2026-12-23`. The old January configuration (including its Price IDs and immutable accepted schedules) remains the default unless this switch is explicitly set. **Do not activate the new offer before owner approval and hosted QA.** The version 1.2 agreement follows the owner-approved one-to-one delivery direction and individual agreement template: six months, six weekly 60-minute individual implementation sessions, recorded training and resources, WhatsApp responses within two working days and fortnightly follow-ups after week six. This is a new version for new enrolments only; no existing acceptance or contract changes.
+
+- Full payment: 159600 pence (GBP £1,596). Deposit: 9900 pence (GBP £99), followed by three £499 instalments; remaining balance 149700 pence. There is no introductory tier or fixed enrolment deadline for the rolling option. Schedule the programme start individually and communicate it before acceptance.
+- The server derives exact due dates from the UK calendar month and stores them in the accepted offer. Example: December 2026 enrolment → 31 January, 28 February and 31 March 2027; January 2027 enrolment → 28 February, 31 March and 30 April 2027. During the final hour of a UK month, new instalment Checkout issuance waits until the next month to prevent a 60-minute session from spanning two different enrolment months. Private rolling invitations expire after 24 hours; public expiry remains 30 minutes.
+- `BB_PRICE_ROLLING_FULL` and `BB_PRICE_ROLLING_DEPOSIT` must be distinct new fixed, one-time GBP Stripe Price IDs with amounts 159600 and 9900 respectively. Use matching test IDs in the isolated QA context; retain old IDs, products, checkouts and customer records. Do not modify old Stripe prices. Keep `BB_ALLOW_INSTALMENTS` under the existing release control.
+- `BB_AGREEMENT_VERSION=1.2`, `BB_AGREEMENT_URL=https://mindandmethodacademy.com/business-builder/terms/business-builder-participant-agreement-v1.2.pdf` and `BB_AGREEMENT_SHA256=68168c818bf9e6954f9492a92b5d5e97db5b27b94ae4aaf0c52d1d01b17c52a2` identify the revised individual-delivery agreement. Review the exact PDF before production. The test environment uses the isolated test agreement as before.
+- The balance operator action now derives the outstanding amount from the immutable accepted offer, not a fixed count of two instalments. For new enrolments, apply three £499 payments with the three accepted dates via Stripe's existing manual invoice workflow and review the invoice before issuing. Existing accepted two-payment schedules are unchanged.
+- Before activation: verify the final approved agreement, test both options in isolated Stripe test mode and both review/confirmation schedules, verify old paid and outstanding enrolments still reconcile, and coordinate the production configuration and merge only with owner authorisation. No live charges are needed. Do not publish a live config with the new programme flag and old agreement or old Price IDs.
+
+
 Draft PR #30 supplies the Netlify functions and PostgreSQL schema. The payment feature is off with BB_MODE unset. Legal PR #29 is the separate source of the approved participant agreement. Systeme.io is the onboarding destination. Stripe is the sole payment and invoice platform.
 
-## Customer flow and January payment schedule
+## Customer flow and historical January payment schedule (pre-release; not the new offer)
 
 Public enrolment starts at /business-builder/enrolment/. The prospective participant chooses an available payment option and verifies the email address using the short-lived link. The private route starts with a bearer invitation issued after a consultation. In both cases, the participant confirms their legal name and accepts an immutable PDF and exact fee schedule before checkout. An optional ref URL parameter or operator referral field records a candidate affiliate code for reconciliation. It grants no eligibility or commission.
 
@@ -33,7 +45,7 @@ Use an authenticated POST to /business-builder/enrolment/operator from a trusted
 | --- | --- |
 | invite | Supply email, route and optional referral. Send the private URL to the intended payer through the existing consultation workflow. |
 | status | Supply id. Match the authoritative result to the register. Look up the PaymentIntent and Customer in Stripe. Check the Resend message using the returned provider ID. |
-| draft-invoice | Supply id for a verified instalment enrolment. Open the unsent linked draft. Select **Request in multiple instalments**, replace the default schedule with two equal payments on the applicable dates, inspect tax, balance, Customer and invoice preview, then issue the invoice in Stripe only when authorised. |
+| draft-invoice | Supply id for a verified instalment enrolment. Open the unsent linked draft. Select **Request in multiple instalments**, replace the default schedule with the exact accepted instalment amounts and dates (three £499 payments for new rolling enrolments, two payments for historical January enrolments), inspect tax, balance, Customer and invoice preview, then issue the invoice in Stripe only when authorised. |
 | submit-confirmation | Supply id. Invokes the confirmation queue's protected submission path, useful for sandbox previews where scheduled functions do not run. Verify submission and PDF with synthetic evidence. |
 | payment-exceptions | Reports the most recent 100 recorded exceptions with Stripe identifiers. Match the payment, agreement and refund evidence before taking action. |
 | duplicate-candidates | Returns same-name records for the current cohort. Verify whether these are actually the same person before correcting the register. |
@@ -48,7 +60,7 @@ Set BB_MAIL_MODE=sandbox-capture in an isolated test deployment to use the opera
 
 ### Invoice reminders and scheduled dates
 
-The existing Stripe sandbox showed each customer's tested invoice/Customer linkage, a declined instalment, a successful retry and the correct outstanding second instalment for both balances. To verify future-date reminder delivery under the replacement integration, use a dedicated Stripe sandbox test invoice with dates spaced near the test window, select payment reminders only in that sandbox and inspect Stripe delivery and reminder settings against a synthetic recipient. Verify the missed-payment and follow-up reminder state, then retry successfully and confirm the remaining balance. The actual January/February reminder delivery still needs monitoring. A balance draft created by this app deliberately has no active two-part schedule until the operator applies and checks it. No subscriptions or automatic debit are configured.
+The existing Stripe sandbox showed each customer's tested invoice/Customer linkage, a declined instalment, a successful retry and the correct outstanding second instalment for both balances. To verify future-date reminder delivery under the replacement integration, use a dedicated Stripe sandbox test invoice with dates spaced near the test window, select payment reminders only in that sandbox and inspect Stripe delivery and reminder settings against a synthetic recipient. Verify the missed-payment and follow-up reminder state, then retry successfully and confirm the remaining balance. The actual January/February reminder delivery still needs monitoring. A balance draft created by this app deliberately has no active instalment schedule until the operator applies and checks it. No subscriptions or automatic debit are configured.
 
 ## Isolated sandbox and production prerequisites
 
@@ -59,13 +71,14 @@ The existing Stripe sandbox showed each customer's tested invoice/Customer linka
 | Variable | Value |
 | --- | --- |
 | BB_MODE | Leave unset until an approved test or live activation. Test accepts only test/restricted test Stripe keys. |
+| BB_ALLOW_INSTALMENTS | Instalments are off for new live enrolments unless set to true after separate clearance. This does not change already-issued checkouts or existing payment obligations. |
 | BB_PAUSE_ISSUANCE | Set true to stop new enrolments while keeping existing Checkout, Stripe webhook, balance drafts, confirmation and reconciliation working. |
 | BB_SITE_ORIGIN | Exact HTTPS application origin. The live origin is mindandmethodacademy.com. |
 | BB_AGREEMENT_URL, BB_AGREEMENT_VERSION, BB_AGREEMENT_SHA256 | Immutable PDF URL on the same origin, approved version and SHA-256 of the exact bytes. |
 | BB_ONBOARDING_URL | Optional HTTPS destination. Leave unset for a verified payment confirmation page and joining details sent manually by MMA. Live redirects, if configured, must use learn.mindandmethodacademy.com. |
 | BB_DATABASE_URL | Separate managed PostgreSQL URL, with sslmode=verify-full for production. |
 | BB_STRIPE_KEY, BB_WEBHOOK_SECRET | Mode-matched Stripe secret and endpoint signing secret. Scope API access to required Prices, Checkout, PaymentIntents and Invoices. |
-| BB_PRICE_INTRO_FULL, BB_PRICE_INTRO_DEPOSIT, BB_PRICE_STANDARD_FULL, BB_PRICE_STANDARD_FIRST | Four distinct matching, fixed GBP Stripe Price IDs. |
+| BB_PRICE_INTRO_FULL, BB_PRICE_INTRO_DEPOSIT, BB_PRICE_STANDARD_FULL, BB_PRICE_STANDARD_FIRST | Distinct matching fixed GBP Stripe Price IDs. An upfront-only live release needs only the two full-payment Prices. Test mode needs all four. |
 | BB_OPERATOR_TOKEN | Dedicated random bearer credential, minimum 32 characters. |
 | BB_RESEND_KEY, BB_EMAIL_FROM, BB_TEST_EMAIL_SINK | Scoped transactional Resend key and sender. In test mode, every message goes to the configured Resend simulator or the single approved test inbox. An inbox test requires private browser access via BB_SANDBOX_ACCESS_TOKEN. Omit the sink and sandbox access token in live. |
 | BB_COHORT_CONFIG | Optional JSON with id, label, startsOn, opensAt and closesAt (timezone required), introLimit, and the four routes (label, today, total, later in pence, intro boolean and dueDates array). Defaults to the January configuration in config.mjs. |
